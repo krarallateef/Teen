@@ -1,0 +1,335 @@
+/* =========================================================
+   تنسيقات لوحة تحكم الإدارة (Admin Dashboard Styles)
+   ========================================================= */
+
+.admin-container {
+  display: flex;
+  min-height: 100vh;
+  direction: rtl;
+  font-family: 'Cairo', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #f3f4f6;
+}
+
+.admin-mobile-header {
+  display: none;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  padding: 15px 20px;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  width: 100%;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.admin-mobile-header h2 { margin: 0; font-size: 1.4rem; font-weight: 700; color: #ffffff; }
+
+.admin-sidebar {
+  width: 280px;
+  background-color: #ffffff;
+  color: var(--text-main);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 4px 0 24px rgba(0,0,0,0.02);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 1000;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  border-left: 1px solid var(--border-color);
+  overflow-y: auto;
+}
+
+.admin-sidebar-header {
+  padding: 10px 20px;
+  background-color: #ffffff;
+  text-align: center;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.admin-sidebar-header h2 {
+  margin: 0;
+  color: var(--primary-color);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.admin-sidebar-nav { padding: 10px 15px; flex-grow: 1; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+
+.admin-nav-link {
+  display: flex;
+  align-items: center;
+  padding: 8px 15px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: all 0.2s ease;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.admin-nav-link:hover {
+  background-color: var(--hover-bg);
+  color: var(--primary-color);
+  transform: translateX(-3px);
+}
+
+.admin-nav-link.active {
+  background-color: rgba(229, 142, 79, 0.1);
+  color: var(--primary-color);
+}
+
+.admin-nav-link.logout-btn {
+  color: #e74c3c;
+}
+.admin-nav-link.logout-btn:hover {
+  background-color: rgba(231, 76, 60, 0.1);
+  color: #c0392b;
+}
+.admin-nav-link.return-btn {
+  color: #3498db;
+}
+.admin-nav-link.return-btn:hover {
+  background-color: rgba(52, 152, 219, 0.1);
+  color: #2980b9;
+}
+
+.admin-content {
+  flex-grow: 1;
+  background-color: #f9fafb;
+  padding: 30px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+}
+
+/* --- Tables & Lists --- */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 20px;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card);
+}
+
+.admin-product-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 850px;
+}
+
+.admin-product-table th, .admin-product-table td {
+  border-bottom: 1px solid var(--border-color);
+  padding: 18px 15px;
+  text-align: right;
+  font-size: 0.95rem;
+}
+
+.admin-product-table th { background-color: var(--hover-bg); font-weight: 700; color: var(--text-main); }
+.admin-product-table tr:hover { background-color: rgba(229, 142, 79, 0.05); }
+
+/* --- Admin Buttons & Actions --- */
+.action-button {
+  padding: 5px 10px;
+  margin-right: 5px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+.action-button.edit { background-color: var(--primary-color); }
+.action-button.delete { background-color: #DC143C; }
+
+.action-btn-icon {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  margin: 0 3px;
+}
+.action-btn-icon.edit { color: var(--primary-color); background-color: rgba(229, 142, 79, 0.15); }
+.action-btn-icon.delete { color: #DC143C; background-color: rgba(220, 20, 60, 0.15); }
+.action-btn-icon.view { color: #28a745; background-color: rgba(40, 167, 69, 0.15); }
+
+/* --- Order Status Select --- */
+.status-select {
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--input-border);
+  background-color: var(--bg-card);
+  font-weight: bold;
+}
+.status-select.status-بانتظار-التأكيد { border-color: #f1c40f; color: #b58900; background-color: #fef9e7; }
+.status-select.status-الطلب-قيد-التجهيز { border-color: #e67e22; color: #d35400; background-color: #fdf2e9; }
+.status-select.status-تم-تسليم-لشركة-التوصيل { border-color: #3498db; color: #2980b9; background-color: #ebf5fb; }
+.status-select.status-تم-استلام-الطلب { border-color: #2ecc71; color: #27ae60; background-color: #eafaf1; }
+.status-select.status-تم-رفض-الطلب { border-color: #e74c3c; color: #c0392b; background-color: #fdedec; }
+
+/* شارة الطلب الجديد الوامضة */
+@keyframes blink-badge {
+  0% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.4); }
+  50% { opacity: 0.8; transform: scale(1.05); box-shadow: 0 0 8px 2px rgba(231, 76, 60, 0.6); }
+  100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+}
+
+.new-badge-blink {
+  background-color: #e74c3c;
+  color: white;
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 12px;
+  margin-right: 6px;
+  animation: blink-badge 1.5s infinite ease-in-out;
+  font-weight: 800;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* --- Admin Forms & Layouts --- */
+.add-product-page, .settings-card {
+  background-color: var(--bg-card);
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-color);
+}
+
+.admin-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+  margin-top: 30px;
+}
+
+.admin-filter-bar {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* --- [7] إدارة المخزون (Inventory) --- */
+.inventory-page .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+.refresh-btn { background-color: #fff; border: 1px solid var(--border-color); color: var(--primary-color); width: 40px; height: 40px; border-radius: 50%; cursor: pointer; transition: all 0.3s; }
+.refresh-btn:hover { background-color: var(--hover-bg); transform: rotate(180deg); }
+.inventory-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 40px; }
+.summary-card { background: var(--bg-card); padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px var(--shadow-color); display: flex; align-items: center; gap: 20px; border-bottom: 4px solid transparent; }
+.summary-card.total { border-bottom-color: #3498db; }
+.summary-card.low-stock { border-bottom-color: #f1c40f; }
+.summary-card.out-stock { border-bottom-color: #e74c3c; }
+.icon-wrapper { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.total .icon-wrapper { background-color: #ebf5fb; color: #3498db; }
+.low-stock .icon-wrapper { background-color: #fef9e7; color: #f1c40f; }
+.out-stock .icon-wrapper { background-color: #fdedec; color: #e74c3c; }
+.summary-info h3 { margin: 0; font-size: 0.9rem; color: #7f8c8d; }
+.summary-info p { margin: 5px 0 0; font-size: 1.8rem; font-weight: bold; color: #2c3e50; }
+.product-cell-content { display: flex; align-items: center; gap: 15px; }
+.thumb-img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border-color); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.sku-tag { font-family: monospace; background-color: #f8f9fa; padding: 2px 6px; border-radius: 8px; border: 1px solid #e9ecef; color: #555; }
+.variant-badge { display: inline-block; padding: 2px 8px; border-radius: 8px; background-color: #e8f6f3; color: #1abc9c; font-size: 0.85rem; margin-left: 5px; border: 1px solid #d1f2eb; }
+.status-badge { padding: 5px 10px; border-radius: 8px; font-size: 0.85rem; font-weight: bold; }
+.status-badge.ok { background-color: #d4efdf; color: #27ae60; }
+.status-badge.low { background-color: #fcf3cf; color: #f39c12; }
+.status-badge.out { background-color: #fadbd8; color: #c0392b; }
+.row-low-stock { background-color: #fffbe6 !important; }
+.row-out-stock { background-color: #ffebee !important; }
+.row-out-stock:hover { background-color: #ffcdd2 !important; }
+.row-out-stock td:first-child { box-shadow: inset 3px 0 0 #e74c3c; }
+.inventory-stock-input:focus { border-color: var(--secondary-color); box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2); }
+
+/* --- [8] إدارة الطلبات (Orders) --- */
+.unread-order { background-color: #e8f4fd; border-right: 4px solid var(--primary-color); font-weight: bold; }
+[data-theme="dark"] .unread-order { background-color: #1e3a8a; }
+.row-تم-استلام-الطلب { background-color: #eafaf1 !important; }
+.row-تم-رفض-الطلب { background-color: #fdedec !important; }
+.row-بانتظار-التأكيد { background-color: #fef9e7 !important; }
+.row-الطلب-قيد-التجهيز { background-color: #fdf2e9 !important; }
+.row-تم-تسليم-لشركة-التوصيل { background-color: #ebf5fb !important; }
+.row-الطلب-بطريقه-لك { background-color: #f4ecf7 !important; }
+
+/* --- [9] الإحصائيات (Stats) --- */
+.stats-page { text-align: right; direction: rtl; }
+.stats-summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+.stat-card { background: var(--bg-card); padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03); border: 1px solid var(--border-color); text-align: center; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease, border-color 0.3s ease; }
+.stat-card:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(229, 142, 79, 0.15); border-color: var(--primary-color); }
+.stat-card h3 { margin: 0 0 10px 0; font-size: 1rem; color: #666; }
+.stat-value { font-size: 1.8rem; font-weight: bold; color: #333; margin: 0 0 5px 0; }
+.stat-trend { font-size: 0.9rem; font-weight: bold; }
+.stat-trend.positive { color: #28a745; }
+.stat-trend.negative { color: #dc3545; }
+.stat-trend.neutral { color: #6c757d; }
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 30px; }
+.chart-container { background: var(--bg-card); padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03); border: 1px solid var(--border-color); transition: all 0.3s ease; }
+.chart-container:hover { box-shadow: 0 8px 25px rgba(0, 0, 0, 0.06); }
+.chart-container h3 { margin-top: 0; margin-bottom: 20px; text-align: center; color: var(--text-main); }
+
+/* --- [10] الإعدادات وإدارة الحسابات (Settings & Admins) --- */
+.settings-card { background-color: var(--bg-card); padding: 40px; border-radius: 12px; box-shadow: 0 4px 10px var(--shadow-color); max-width: 800px; margin: 0 auto; border: 1px solid var(--border-color); text-align: right; direction: rtl; }
+.settings-section h3 { margin-top: 0; color: var(--text-main); font-size: 1.2rem; }
+.settings-card .checkbox-group input[type="checkbox"] { margin-left: 10px; }
+.logo-upload-container { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.settings-logo-preview { max-height: 100px; border: 1px solid var(--border-color); border-radius: 8px; padding: 5px; background-color: var(--bg-color); }
+.blocked-row { background-color: #ffebee !important; }
+.blocked-row td { color: #c62828; }
+.checkbox-group-vertical { display: flex; flex-direction: column; gap: 8px; }
+.checkbox-label { display: flex; align-items: center; gap: 8px; font-weight: normal !important; cursor: pointer; }
+
+/* --- [11] الأقسام والتصنيفات (Categories & Collections) --- */
+.category-form-container { background-color: var(--bg-card); padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03); margin-bottom: 30px; border: 1px solid var(--border-color); }
+.no-img { font-size: 0.8rem; color: #999; }
+.add-collection-form { margin-bottom: 20px; display: flex; justify-content: center; }
+.add-collection-form form { display: flex; gap: 10px; width: 100%; max-width: 500px; }
+.small-btn { width: auto; margin-top: 0; padding: 10px 20px; }
+.sort-controls button { background: none; border: none; cursor: pointer; color: #888; font-size: 0.8rem; display: block; width: 100%; }
+.sort-controls button:hover:not(:disabled) { color: #FF69B4; }
+.status-toggle { padding: 5px 10px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.85rem; font-weight: bold; }
+.status-toggle.active { background-color: #2ECC71; color: white; }
+.status-toggle.inactive { background-color: #D1D5DB; color: #4B5563; }
+.inactive-row { opacity: 0.7; background-color: #f3f4f6 !important; color: #7f8c8d; }
+
+/* --- [12] الترقيم (Pagination) --- */
+.pagination { display: flex; justify-content: center; align-items: center; margin-top: 20px; gap: 5px; }
+.pagination button { padding: 6px 12px; border: 1px solid var(--input-border); background-color: var(--bg-card); color: var(--text-main); cursor: pointer; border-radius: 4px; transition: all 0.3s; }
+.pagination button:hover:not(:disabled) { background-color: var(--hover-bg); }
+.pagination button.active { background-color: var(--primary-color); color: white; }
+.pagination button:disabled { border-color: #ddd; color: #ccc; background-color: #f9f9f9; cursor: not-allowed; }
+
+/* --- [13] تحسينات الموبايل الخاصة باللوحة (Mobile Admin Tweaks) --- */
+@media (max-width: 768px) {
+  .add-product-page, .settings-card { padding: 20px 15px !important; margin: 10px !important; border-radius: 10px !important; }
+  .variant-group { padding: 15px 10px !important; }
+  .admin-filter-bar { flex-direction: column; align-items: stretch !important; gap: 10px !important; background-color: var(--bg-card); padding: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid var(--border-color); }
+  .admin-filter-bar button, .admin-filter-bar select, .admin-filter-bar .search-input-wrapper { width: 100% !important; margin: 0 !important; }
+  .action-button.edit, .action-button.delete { width: 100%; text-align: center; padding: 12px !important; font-size: 1.05rem; }
+  .admin-sections-grid { grid-template-columns: 1fr; }
+  input, select, textarea { font-size: 16px !important; }
+}
+
+@media (max-width: 900px) {
+  .admin-container { flex-direction: column; }
+  .admin-mobile-header { display: flex; }
+  .admin-sidebar {
+    position: fixed; right: -300px;
+    box-shadow: -5px 0 25px rgba(0,0,0,0.15);
+  }
+  .admin-sidebar.open { right: 0; }
+}

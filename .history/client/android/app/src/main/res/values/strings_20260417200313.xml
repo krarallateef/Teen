@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">كيدا شوب</string>
+    <string name="title_activity_main">كيدا شوب</string>
+    <string name="package_name">com.kida_iq.shop.official</string>
+    <string name="custom_url_scheme">com.kida_iq.shop.official</string>
+</resources>

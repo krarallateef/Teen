@@ -1,0 +1,11 @@
+ALTER TABLE products ADD COLUMN category TEXT;
+ALTER TABLE products ADD COLUMN sub_category TEXT;
+ALTER TABLE products ADD COLUMN brand TEXT;
+ALTER TABLE products ADD COLUMN settings TEXT;
+ALTER TABLE products ADD COLUMN is_active INTEGER DEFAULT 1;
+ALTER TABLE products ADD COLUMN is_deleted INTEGER DEFAULT 0;
+ALTER TABLE products ADD COLUMN product_link TEXT;
+ALTER TABLE products ADD COLUMN slug TEXT;
+ALTER TABLE products ADD COLUMN seo_title TEXT;
+ALTER TABLE products ADD COLUMN seo_description TEXT;
+ALTER TABLE products ADD COLUMN created_at TEXT DEFAULT CURRENT_TIMESTAMP;

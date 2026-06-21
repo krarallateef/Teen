@@ -1,0 +1,51 @@
+name = "kidapro-backend"
+main = "server.js"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
+workers_dev = true
+
+routes = [
+  { pattern = "kida-iq.app", custom_domain = true },
+  { pattern = "www.kida-iq.app", custom_domain = true },
+  { pattern = "api.kida-iq.app", custom_domain = true }
+]
+
+[vars]
+R2_PUBLIC_URL = "https://pub-0c5b2fac57344af18b494aac37a9d574.r2.dev"
+RESEND_API_KEY = "re_Ez3gFPmN_NwpTChz1Ee2enrL5tVLBPt6E"
+META_PIXEL_ID = "794675873149311"
+META_ACCESS_TOKEN = "EAAJMNACIvEcBRavTSmpemPtpistA53woMWbyu1nMZBr0LTvaEQKmGmu3GJq2iVMPMY7hsLenMct9fM8DsDe1kYjbfX6mHZACTjs7NTbR5zb4vZC81lGwqKUI4ro6Q3tXzOKAI1xId0owKWZB32ld5yrh6aJpscweFEixcn1z5kl8ZAnTFWJJEZCKm7rAkmjAZDZD"
+META_ACCESS_TOKEN_V2 = "EAAdYZBtCFNlMBRqQQ5JcwvSSX6hVZBPowd4isoENh8XamfghjdjwCaRPrZBqL4Vk3PH8oe3MoZBJqgotUhqpkaXke1kZAfhhZArtv7kQbDhTN6855HKfSaF8Fy8FzpeyMp4pIV7QDmNtkRlgPTZCTqFZCAfGZBvQZA1DaGk7K644QTA95zRNuy9reWUZAmFeth6VJnbf4BRBQ3p68DMUJOU6Jo2qfV0ucQ5ZALbboL5IHtPudCqeWz3jaCYZBovSZBA1OZCky71CzzwISZBTDjBA1DRHIhfWcDgS"
+FB_PAGE_ID = "368888880150683"
+IG_ACCOUNT_ID = "17841403595075627"
+WA_ACCESS_TOKEN = "EAAdYZBtCFNlMBRtCrfZAPRAxvviyXUhDuufzkbFD0FXok1mqJdrtXafO1gqJBdZByoEDjKisngh5DpRTHdasqEq09hD1v4YCWxkQlKormDDNZARHrHkPxVMafiOh81REzJCF68ZCD4hTOeEs4eYCWrbNEjqOdTQV5tiKWd6WpP9oM7kC6FzuzrY5sm6eQoqjDXU4jX3dZAk2brMXJMduTFFG6WzrUOZAcSmv9W2VAyhgPVb6FaF1Uy5hslLhYpatrVjzrQZCptHz4arkhNTun7LDZB4ll4oGZBPpJtH68ZD"
+WA_PHONE_NUMBER_ID = "1170736722786780"
+WA_BUSINESS_ACCOUNT_ID = "1368149115368751"
+ENABLE_CONVERSIONS_API = "true"
+CF_ZONE_ID = "46b6eade4377ed094b18fc3744db0171"
+
+[[kv_namespaces]]
+binding = "SETTINGS_KV"
+id = "3a91e94f06e740f3b4a7c9a802cbe7ee"
+remote = true
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dress_store_db"
+database_id = "f5cf4d23-e964-4e0a-8d3c-d6cc3e3b88e0"
+remote = true
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "kida-storage"
+remote = true
+
+[assets]
+directory = "./client/dist"
+binding = "ASSETS"
+
+# جدولة المزامنة التلقائية (الأتمتة) للعمل كل ساعة (يتم التحكم بالمدة من لوحة التحكم)
+[triggers]
+crons = ["0 * * * *", "0 0 * * *"]

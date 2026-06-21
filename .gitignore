@@ -1,0 +1,74 @@
+# ======================
+# Dependencies
+# ======================
+node_modules/
+client/node_modules/
+
+# ======================
+# Build files
+# ======================
+dist/
+client/dist/
+client/build/
+
+# ======================
+# Environment variables
+# ======================
+.env
+.env.*
+.env*.local
+
+# ======================
+# Logs
+# ======================
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ======================
+# OS files
+# ======================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ======================
+# IDE files
+# ======================
+.vscode/
+.idea/
+
+# ======================
+# Cloudflare / Wrangler
+# ======================
+.wrangler/
+.dev.vars
+
+# ======================
+# Database files (IMPORTANT)
+# ======================
+*.db
+*.sqlite
+*.sqlite3
+
+# ======================
+# Certificates & keys (CRITICAL 🔥)
+# ======================
+*.p12
+*.key
+*.pem
+*.cer
+*.pfx
+
+# ======================
+# Android / iOS secrets
+# ======================
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+
+# ======================
+# Temporary / misc
+# ======================
+*.log
+*.tmp
+*.cache

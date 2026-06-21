@@ -1,0 +1,416 @@
+import React, { useState, useEffect } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faMoneyBillWave, faPlus, faTrash, faReceipt, faCalendarAlt, faEdit, faFileExcel, faChartPie } from '@fortawesome/free-solid-svg-icons';
+import { toast } from 'react-toastify';
+import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import LoadingSpinner from './LoadingSpinner.jsx';
+import KidaModal from './components/KidaModal.jsx';
+
+const EXPENSE_CATEGORIES = [
+    'إعلانات وتمويل (فيسبوك/انستغرام)',
+    'تغليف ومواد تعبئة (أكياس/كراتين)',
+    'شحنة شي ان جديدة',
+    'رواتب وأجور موظفين',
+    'أجور سيرفر وصيانة وتقنية',
+    'خسائر توصيل ومرتجعات',
+    'أخرى'
+];
+
+const ExpensesPage = () => {
+    const [expenses, setExpenses] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [dateFilter, setDateFilter] = useState('all');
+    const [isEditing, setIsEditing] = useState(false);
+    const [editId, setEditId] = useState(null);
+    const [latestGeneratedCode, setLatestGeneratedCode] = useState('');
+
+    const [formData, setFormData] = useState({
+        amount: '',
+        category: EXPENSE_CATEGORIES[0],
+        note: '',
+        expense_date: new Date().toISOString().split('T')[0],
+        tracking_code: '' // حقل رمز التتبع الجديد
+    });
+
+    useEffect(() => {
+        fetchExpenses();
+    }, []);
+
+    const fetchExpenses = async () => {
+        setLoading(true);
+        const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+        try {
+            const res = await fetch('/api/expenses', { headers: { 'Authorization': `Bearer ${token}` } });
+            if (res.ok) {
+                const data = await res.json();
+                setExpenses(Array.isArray(data) ? data : []);
+            }
+        } catch (error) {
+            toast.error('فشل جلب المصروفات');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // دالة لتوليد رمز تتبع فريد للشحنات
+    const generateTrackingCode = () => {
+        const newCode = 'SHP-' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-' + Date.now().toString().slice(-4);
+        setLatestGeneratedCode(newCode);
+        return newCode;
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setSubmitting(true);
+        const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+        try {
+            // تحويل المبلغ لرقم لتجنب رفضه من الخادم
+            const payload = {
+                ...formData,
+                amount: parseFloat(formData.amount)
+            };
+            
+            const url = isEditing ? `/api/expenses/${editId}` : '/api/expenses';
+            const method = isEditing ? 'PUT' : 'POST';
+            
+            const res = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                toast.success(isEditing ? 'تم تحديث المصروف بنجاح ✅' : 'تمت إضافة المصروف بنجاح ✅');
+                setIsModalOpen(false);
+                setFormData({ 
+                    amount: '', 
+                    category: EXPENSE_CATEGORIES[0], 
+                    note: '', 
+                    expense_date: new Date().toISOString().split('T')[0], 
+                    tracking_code: '' 
+                });
+                setIsEditing(false);
+                setEditId(null);
+                fetchExpenses();
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                toast.error(errData.error || 'حدث خطأ أثناء الحفظ');
+            }
+        } catch (error) {
+            toast.error('فشل الاتصال بالخادم');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const handleEdit = (expense) => {
+        setFormData({
+            amount: expense.amount,
+            category: expense.category,
+            note: expense.note || '',
+            expense_date: new Date(expense.expense_date).toISOString().split('T')[0],
+            tracking_code: expense.tracking_code || '' // جلب رمز التتبع إذا كان موجوداً
+        });
+        setEditId(expense.id);
+        setIsEditing(true);
+        setIsModalOpen(true);
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('هل أنت متأكد من حذف هذا المصروف؟ سيؤثر هذا على إحصائيات الأرباح.')) return;
+        const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+        try {
+            const res = await fetch(`/api/expenses/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+            if (res.ok) {
+                toast.success('تم الحذف بنجاح');
+                setExpenses(prev => prev.filter(e => e.id !== id));
+            }
+        } catch (error) {
+            toast.error('فشل الحذف');
+        }
+    };
+
+    if (loading) return <LoadingSpinner />;
+
+    // دالة أمان للتواريخ واستخراج السنوات المتاحة
+    const getSafeDate = (dateStr) => {
+        const d = new Date(dateStr);
+        return isNaN(d.getTime()) ? new Date() : d;
+    };
+
+    const availableYears = Array.from(new Set([
+        new Date().getFullYear(),
+        ...expenses.map(e => getSafeDate(e.expense_date).getFullYear())
+    ])).sort((a, b) => b - a);
+
+    // منطق التصفية الزمني
+    let startDate = new Date(0);
+    let isSpecificYear = false;
+    let targetYear = new Date().getFullYear();
+    const now = new Date();
+
+    if (dateFilter.length === 4 && !isNaN(parseInt(dateFilter))) {
+        isSpecificYear = true;
+        targetYear = parseInt(dateFilter);
+    } else {
+        switch (dateFilter) {
+            case 'today': startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+            case 'week': startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay()); break;
+            case 'month': startDate = new Date(now.getFullYear(), now.getMonth(), 1); break;
+            case 'year': startDate = new Date(now.getFullYear(), 0, 1); break;
+            default: startDate = new Date(0);
+        }
+    }
+
+    const filteredExpenses = expenses.filter(exp => {
+        const expDate = getSafeDate(exp.expense_date);
+        if (isSpecificYear) return expDate.getFullYear() === targetYear;
+        return expDate >= startDate;
+    });
+
+    // دالة تصدير المصروفات إلى ملف Excel (CSV)
+    const handleExportCSV = () => {
+        if (filteredExpenses.length === 0) {
+            toast.warning('لا توجد مصروفات للتصدير');
+            return;
+        }
+
+        const escapeCSV = (val) => {
+            if (val === null || val === undefined) return '""';
+            let str = String(val).replace(/"/g, '""');
+            return `"${str}"`;
+        };
+
+        const headers = ['المبلغ (د.ع)', 'التصنيف', 'رمز التتبع', 'التاريخ', 'ملاحظات'].join(',');
+        
+        const rows = filteredExpenses.map(expense => {
+            const d = getSafeDate(expense.expense_date);
+            const dateStr = isNaN(d.getTime()) ? '-' : d.toLocaleDateString('en-GB');
+            return [escapeCSV(expense.amount), escapeCSV(expense.category), escapeCSV(expense.tracking_code || '-'), escapeCSV(dateStr), escapeCSV(expense.note)].join(',');
+        });
+
+        const csvContent = "\uFEFF" + [headers, ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `expenses_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    };
+
+    // تجهيز بيانات الرسم البياني
+    const expensesByCategory = filteredExpenses.reduce((acc, exp) => {
+        const cat = exp.category || 'أخرى';
+        const amt = parseFloat(exp.amount) || 0;
+        acc[cat] = (acc[cat] || 0) + amt;
+        return acc;
+    }, {});
+    
+    const chartData = Object.keys(expensesByCategory).map(key => ({
+        name: key, value: expensesByCategory[key]
+    })).filter(item => item.value > 0);
+    
+    const COLORS = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#e67e22', '#34495e'];
+
+    const totalExpenses = filteredExpenses.reduce((sum, exp) => sum + (parseFloat(exp.amount) || 0), 0);
+
+    // تحديد ألوان وحالة إطار رمز التتبع لحظياً
+    let tcBorderColor = '#b6d4fe';
+    let tcBgColor = '#ebf5fb';
+    let tcTextColor = '#2980b9';
+    let tcStatusText = null;
+
+    if (formData.tracking_code) {
+        const exists = expenses.some(e => e.tracking_code === formData.tracking_code && (isEditing ? e.id !== editId : true));
+        const isCurrent = isEditing && expenses.some(e => e.tracking_code === formData.tracking_code && e.id === editId);
+
+        if (exists || isCurrent) {
+            tcBorderColor = '#27ae60'; // أخضر للموجود
+            tcBgColor = '#eafaf1';
+            tcTextColor = '#27ae60';
+            tcStatusText = <span style={{ color: '#27ae60', fontSize: '0.8rem', fontWeight: 'bold' }}>رمز صحيح وموجود ✅</span>;
+        } else if (formData.tracking_code === latestGeneratedCode) {
+            tcBorderColor = '#3498db'; // أزرق للجديد
+            tcBgColor = '#ebf5fb';
+            tcTextColor = '#2980b9';
+            tcStatusText = <span style={{ color: '#2980b9', fontSize: '0.8rem', fontWeight: 'bold' }}>رمز جديد ✨</span>;
+        } else {
+            tcBorderColor = '#e74c3c'; // أحمر للخطأ
+            tcBgColor = '#fdedec';
+            tcTextColor = '#c0392b';
+            tcStatusText = <span style={{ color: '#e74c3c', fontSize: '0.8rem', fontWeight: 'bold' }}>رمز التتبع غير موجود ❌</span>;
+        }
+    }
+
+    return (
+        <div className="container admin-orders-page">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', flexWrap: 'wrap', gap: '15px' }}>
+                <h1 style={{ margin: 0 }}><FontAwesomeIcon icon={faReceipt} /> سجل المصروفات</h1>
+                <div style={{ display: 'flex', gap: '15px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <label style={{ fontWeight: 'bold', color: 'var(--text-secondary)' }}>تصفية:</label>
+                        <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} style={{ padding: '8px 15px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)', fontSize: '0.95rem', color: 'var(--text-main)', outline: 'none', cursor: 'pointer' }}>
+                            <option value="all">كل الأوقات</option>
+                            <option value="today">اليوم فقط</option>
+                            <option value="week">هذا الأسبوع</option>
+                            <option value="month">هذا الشهر</option>
+                            {availableYears.map(year => <option key={year} value={year.toString()}>عام {year}</option>)}
+                        </select>
+                    </div>
+                    <button onClick={handleExportCSV} className="action-button edit" style={{ padding: '10px 20px', fontSize: '1rem', backgroundColor: '#27ae60', margin: 0 }} title="تصدير إلى Excel">
+                        <FontAwesomeIcon icon={faFileExcel} /> تصدير CSV
+                    </button>
+                    <button onClick={() => {
+                        const initialCategory = EXPENSE_CATEGORIES[0];
+                        setFormData({ 
+                            amount: '', 
+                            category: initialCategory, 
+                            note: '', 
+                            expense_date: new Date().toISOString().split('T')[0],
+                            tracking_code: initialCategory.includes('شحنة') ? generateTrackingCode() : '' 
+                        });
+                        setIsEditing(false);
+                        setEditId(null);
+                        setIsModalOpen(true);
+                    }} className="action-button edit" style={{ padding: '10px 20px', fontSize: '1rem', backgroundColor: '#e74c3c', margin: 0 }}>
+                        <FontAwesomeIcon icon={faPlus} /> إضافة مصروف
+                    </button>
+                </div>
+            </div>
+
+            {/* ملخص المصروفات */}
+            <div style={{ display: 'flex', gap: '20px', marginBottom: '30px', flexWrap: 'wrap' }}>
+                <div className="stat-card" style={{ backgroundColor: '#fdedec', border: '1px solid #f5b7b1', padding: '20px', borderRadius: '12px', flex: '1 1 200px', textAlign: 'right' }}>
+                    <h3 style={{ color: '#e74c3c', margin: '0 0 10px 0' }}><FontAwesomeIcon icon={faMoneyBillWave} /> إجمالي المصروفات</h3>
+                    <p className="stat-value" style={{ fontSize: '1.8rem', fontWeight: 'bold', margin: 0, color: '#c0392b' }}>
+                        {totalExpenses.toLocaleString()} <span style={{ fontSize: '1rem' }}>د.ع</span>
+                    </p>
+                </div>
+                <div className="stat-card" style={{ backgroundColor: '#fef9e7', border: '1px solid #f1c40f', padding: '20px', borderRadius: '12px', flex: '1 1 200px', textAlign: 'right' }}>
+                    <h3 style={{ color: '#f39c12', margin: '0 0 10px 0' }}><FontAwesomeIcon icon={faReceipt} /> العمليات المسجلة</h3>
+                    <p className="stat-value" style={{ fontSize: '1.8rem', fontWeight: 'bold', margin: 0, color: '#d68910' }}>
+                        {filteredExpenses.length} <span style={{ fontSize: '1rem' }}>عملية</span>
+                    </p>
+                </div>
+            </div>
+
+            {/* الرسم البياني لتوزيع المصروفات */}
+            {chartData.length > 0 && (
+                <div style={{ backgroundColor: 'var(--bg-card)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border-color)', marginBottom: '30px', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
+                    <h3 style={{ margin: '0 0 20px 0', color: 'var(--text-main)', textAlign: 'center' }}><FontAwesomeIcon icon={faChartPie} style={{color: 'var(--primary-color)'}} /> توزيع المصروفات حسب التصنيف</h3>
+                    <div style={{ height: '300px', width: '100%' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                                <Pie
+                                    data={chartData}
+                                    cx="50%"
+                                    cy="50%"
+                                    labelLine={false}
+                                    label={({ name, percent }) => percent > 0.05 ? `${(percent * 100).toFixed(0)}%` : ''}
+                                    outerRadius={100}
+                                    fill="#8884d8"
+                                    dataKey="value"
+                                >
+                                    {chartData.map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                    ))}
+                                </Pie>
+                                <Tooltip formatter={(value) => `${value.toLocaleString()} د.ع`} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 15px rgba(0,0,0,0.1)'}} itemStyle={{fontWeight: 'bold'}} />
+                                <Legend />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+            )}
+
+            <div className="table-responsive">
+                <table className="admin-product-table">
+                    <thead>
+                        <tr>
+                            <th>المبلغ (د.ع)</th>
+                            <th>التصنيف</th>
+                            <th>رمز التتبع</th>
+                            <th>التاريخ</th>
+                            <th>ملاحظات</th>
+                            <th style={{ textAlign: 'center', width: '90px' }}>إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {filteredExpenses.map(expense => (
+                            <tr key={expense.id}>
+                                <td style={{ fontWeight: 'bold', color: '#e74c3c' }}>{Number(expense.amount).toLocaleString()}</td>
+                                <td><span className="status-badge" style={{ backgroundColor: '#fef9e7', color: '#f39c12', border: '1px solid #f1c40f' }}>{expense.category}</span></td>
+                                <td>
+                                    {expense.tracking_code ? (
+                                        <span style={{ fontFamily: 'monospace', backgroundColor: '#ebf5fb', color: '#2980b9', padding: '3px 8px', borderRadius: '4px', border: '1px solid #b6d4fe' }}>{expense.tracking_code}</span>
+                                    ) : '-'}
+                                </td>
+                                <td dir="ltr">
+                                    {(() => {
+                                        const d = new Date(expense.expense_date);
+                                        return isNaN(d.getTime()) ? '-' : d.toLocaleDateString('en-GB');
+                                    })()}
+                                </td>
+                                <td>{expense.note || '-'}</td>
+                                <td style={{ textAlign: 'center' }}>
+                                    <button onClick={() => handleEdit(expense)} className="action-btn-icon edit" data-tooltip="تعديل المصروف"><FontAwesomeIcon icon={faEdit} /></button>
+                                    {/* إخفاء زر الحذف إذا كان المصروف مرتبطاً بشحنة (لحماية النظام) */}
+                                    {!expense.tracking_code && <button onClick={() => handleDelete(expense.id)} className="action-btn-icon delete" data-tooltip="حذف المصروف"><FontAwesomeIcon icon={faTrash} /></button>}
+                                </td>
+                            </tr>
+                        ))}
+                        {filteredExpenses.length === 0 && <tr><td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>لا توجد مصروفات مطابقة للبحث.</td></tr>}
+                    </tbody>
+                </table>
+            </div>
+
+            <KidaModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={isEditing ? "تعديل المصروف" : "إضافة مصروف جديد"} icon={faMoneyBillWave} maxWidth="500px">
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}><label>المبلغ (د.ع)</label><input type="number" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} required min="1" /></div>
+                    <div className="form-group" style={{ marginBottom: 0 }}><label>التصنيف</label>
+                        <select 
+                            value={formData.category} 
+                            onChange={e => {
+                                const selectedCat = e.target.value;
+                                const isShipment = selectedCat.includes('شحنة') || selectedCat.includes('توصيل');
+                                setFormData({
+                                    ...formData, 
+                                    category: selectedCat,
+                                    tracking_code: isShipment ? (formData.tracking_code || generateTrackingCode()) : formData.tracking_code
+                                });
+                            }} 
+                            required
+                        >
+                            {EXPENSE_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                        </select>
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0, backgroundColor: '#f4f6f7', padding: '10px', borderRadius: '8px', border: '1px dashed #bdc3c7' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+                            <label style={{ margin: 0, fontWeight: 'bold' }}>رمز الشحنة (اختياري للربط):</label>
+                            <button type="button" onClick={() => setFormData({...formData, tracking_code: generateTrackingCode()})} style={{ background: 'none', border: 'none', color: '#2980b9', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 'bold', padding: 0 }}>توليد رمز جديد</button>
+                        </div>
+                        <input 
+                            type="text" 
+                            value={formData.tracking_code} 
+                            onChange={(e) => setFormData({...formData, tracking_code: e.target.value})}
+                            placeholder="انسخ رمز الشحنة هنا، أو اضغط لتوليد جديد..."
+                            style={{ fontFamily: 'monospace', fontWeight: 'bold', color: tcTextColor, backgroundColor: tcBgColor, width: '100%', padding: '10px', borderRadius: '6px', border: `2px solid ${tcBorderColor}`, boxSizing: 'border-box', outline: 'none', transition: 'all 0.3s' }} 
+                        />
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
+                            <small style={{ color: '#7f8c8d' }}>* لربط عدة مصروفات بشحنة، انسخ نفس الرمز والصقه.</small>
+                            {tcStatusText}
+                        </div>
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}><label>التاريخ</label><input type="date" value={formData.expense_date} onChange={e => setFormData({...formData, expense_date: e.target.value})} required /></div>
+                    <div className="form-group" style={{ marginBottom: 0 }}><label>تفاصيل / ملاحظة (اختياري)</label><input type="text" value={formData.note} onChange={e => setFormData({...formData, note: e.target.value})} placeholder="مثال: إعلان لحملة العيد" /></div>
+                    <button type="submit" className="submit-button" disabled={submitting} style={{ marginTop: '15px', backgroundColor: '#e74c3c' }}>{submitting ? 'جاري الحفظ...' : (isEditing ? 'حفظ التعديلات' : 'إضافة المصروف')}</button>
+                </form>
+            </KidaModal>
+        </div>
+    );
+};
+export default ExpensesPage;

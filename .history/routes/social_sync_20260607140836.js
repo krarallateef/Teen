@@ -1,0 +1,185 @@
+import { Hono } from 'hono';
+import { authenticateToken, requireRole } from '../auth.js';
+
+const router = new Hono();
+
+// --- 1. دالة النشر في فيسبوك ---
+export async function publishToFacebook(pageId, message, imageUrls, token) {
+    try {
+        if (imageUrls.length === 1) {
+            // صورة واحدة
+            const res = await fetch(`https://graph.facebook.com/v25.0/${pageId}/photos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: imageUrls[0], message, access_token: token })
+            });
+            const data = await res.json();
+            return data.id ? { success: true, postId: data.id } : { success: false, error: data.error?.message };
+        } else {
+            // عدة صور (يتم رفعها أولاً كمخفية ثم دمجها في بوست)
+            const photoIds = [];
+            for (const url of imageUrls) {
+                const res = await fetch(`https://graph.facebook.com/v25.0/${pageId}/photos`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, published: false, access_token: token })
+                });
+                const data = await res.json();
+                if (data.id) photoIds.push(data.id);
+            }
+            if (photoIds.length === 0) return { success: false, error: 'Failed to upload FB photos' };
+            
+            const attached_media = photoIds.map(id => ({ media_fbid: id }));
+            const postRes = await fetch(`https://graph.facebook.com/v25.0/${pageId}/feed`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message, attached_media, access_token: token })
+            });
+            const postData = await postRes.json();
+            return postData.id ? { success: true, postId: postData.id } : { success: false, error: postData.error?.message };
+        }
+    } catch (e) {
+        return { success: false, error: e.message };
+    }
+}
+
+// --- 2. دالة النشر في إنستغرام (مع دعم Carousel) ---
+export async function publishToInstagram(accountId, caption, imageUrls, token) {
+    try {
+        if (imageUrls.length === 1) {
+            // صورة واحدة
+            const res = await fetch(`https://graph.facebook.com/v25.0/${accountId}/media`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image_url: imageUrls[0], caption, access_token: token })
+            });
+            const data = await res.json();
+            if (!data.id) return { success: false, error: data.error?.message };
+
+            const pubRes = await fetch(`https://graph.facebook.com/v25.0/${accountId}/media_publish`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ creation_id: data.id, access_token: token })
+            });
+            const pubData = await pubRes.json();
+            return pubData.id ? { success: true, postId: pubData.id } : { success: false, error: pubData.error?.message };
+        } else {
+            // عدة صور (Carousel)
+            const containerIds = [];
+            for (const url of imageUrls) {
+                const res = await fetch(`https://graph.facebook.com/v25.0/${accountId}/media`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image_url: url, is_carousel_item: true, access_token: token })
+                });
+                const data = await res.json();
+                if (data.id) containerIds.push(data.id);
+            }
+            if (containerIds.length === 0) return { success: false, error: 'Failed to create IG carousel items' };
+
+            const carRes = await fetch(`https://graph.facebook.com/v25.0/${accountId}/media`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // التعديل الحرج: تمرير مصفوفة children كنص مفصول بفاصلة
+                body: JSON.stringify({ media_type: 'CAROUSEL', children: containerIds.join(','), caption, access_token: token })
+            });
+            const carData = await carRes.json();
+            if (!carData.id) return { success: false, error: carData.error?.message };
+
+            const pubRes = await fetch(`https://graph.facebook.com/v25.0/${accountId}/media_publish`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ creation_id: carData.id, access_token: token })
+            });
+            const pubData = await pubRes.json();
+            return pubData.id ? { success: true, postId: pubData.id } : { success: false, error: pubData.error?.message };
+        }
+    } catch (e) {
+        return { success: false, error: e.message };
+    }
+}
+
+// --- 3. المعالج الرئيسي للأتمتة ---
+export async function syncProductToMeta(db, product, env) {
+    const metaToken = env.META_ACCESS_TOKEN_V2 || env.META_ACCESS_TOKEN; 
+    const fbPageId = env.FB_PAGE_ID; 
+    const igAccountId = env.IG_ACCOUNT_ID; 
+    
+    // التحقق من المتغيرات البيئية
+    if (!metaToken) return { error: 'الرمز الدائم (Token) غير متوفر في المتغيرات البيئية' };
+    if (!fbPageId && !igAccountId) return { error: 'الصفحات غير مربوطة في الخادم' };
+
+    const productUrl = `https://www.kida-iq.app/product/${product.slug || product.id}`;
+    const price = Number(product.selling_price || 0).toLocaleString();
+    const cleanDesc = (product.description || '').replace(/<[^>]*>?/gm, '').substring(0, 300);
+    
+    // صياغة البوست
+    const postText = `${product.name}\n\nالسعر: ${price} د.ع\n\nلطلب المنتج والاستفسار يرجى مراسلتنا عبر رسائل الصفحة، أو الطلب مباشرة من موقعنا:\n${productUrl}\n\n${cleanDesc}`;
+
+    // جلب وتجهيز روابط الصور
+    let rawImages = [];
+    try { rawImages = typeof product.images === 'string' ? JSON.parse(product.images) : (product.images || []); } catch(e) {}
+    if (rawImages.length === 0 && product.image_url) rawImages = [product.image_url];
+
+    const imageUrls = rawImages.slice(0, 10).map(img => {
+        if (img.startsWith('/')) return `https://www.kida-iq.app${img}`;
+        if (!img.startsWith('http')) return `https://www.kida-iq.app/uploads/${img}`;
+        return img.replace('https://kidapro-backend.krar-allateef.workers.dev', 'https://www.kida-iq.app');
+    });
+    
+    if (imageUrls.length === 0) return { error: 'المنتج لا يحتوي على صور' };
+
+    const promises = [];
+    if (fbPageId) promises.push(publishToFacebook(fbPageId, postText, imageUrls, metaToken).then(r => ({ platform: 'facebook', ...r })));
+    if (igAccountId) promises.push(publishToInstagram(igAccountId, postText, imageUrls, metaToken).then(r => ({ platform: 'instagram', ...r })));
+
+    const results = await Promise.allSettled(promises);
+    const outcomes = { facebook: null, instagram: null };
+
+    for (const res of results) {
+        if (res.status === 'fulfilled') {
+            const data = res.value;
+            outcomes[data.platform] = data;
+            // التوثيق في قاعدة البيانات لضمان عدم التكرار
+            await db.prepare(`INSERT INTO social_posts (product_id, platform, post_id, status, error_message) VALUES (?, ?, ?, ?, ?)`)
+                .bind(product.id, data.platform, data.postId || null, data.success ? 'success' : 'failed', data.error || null).run();
+        }
+    }
+    return outcomes;
+}
+
+// --- 4. معالج وظيفة (Cron) الدورية التلقائية ---
+export async function handleScheduledSync(env) {
+    const db = env.DB;
+    // جلب أقدم منتج متاح لم يتم نشره بنجاح سابقاً
+    const query = `
+        SELECT p.id, p.name, p.description, p.slug, p.image_url, MIN(pv.selling_price) as selling_price,
+               (SELECT json_group_array(image_url) FROM product_images WHERE product_id = p.id) as images
+        FROM products p JOIN product_variants pv ON p.id = pv.product_id
+        WHERE p.is_active = 1 AND p.is_deleted = 0 AND pv.stock_quantity > 0
+        AND NOT EXISTS (SELECT 1 FROM social_posts sp WHERE sp.product_id = p.id AND sp.status = 'success')
+        GROUP BY p.id
+        ORDER BY p.created_at ASC LIMIT 1;
+    `;
+    const product = await db.prepare(query).first();
+    if (product) await syncProductToMeta(db, product, env);
+}
+
+// --- 5. مسار الـ API للنشر اليدوي (زر "نشر الآن" باللوحة) ---
+router.post('/publish/:id', authenticateToken, requireRole('admin'), async (c) => {
+    const db = c.env.DB;
+    const query = `
+        SELECT p.id, p.name, p.description, p.slug, p.image_url, MIN(pv.selling_price) as selling_price,
+               (SELECT json_group_array(image_url) FROM product_images WHERE product_id = p.id) as images
+        FROM products p JOIN product_variants pv ON p.id = pv.product_id
+        WHERE p.id = ? 
+        GROUP BY p.id LIMIT 1;
+    `;
+    const product = await db.prepare(query).bind(c.req.param('id')).first();
+    if (!product) return c.json({ error: 'المنتج غير موجود' }, 404);
+    
+    const result = await syncProductToMeta(db, product, c.env);
+    return c.json({ message: 'تم الإرسال', result });
+});
+
+export default router;

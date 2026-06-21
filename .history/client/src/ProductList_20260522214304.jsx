@@ -1,0 +1,915 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import './App.css';
+import { useCart } from './context/CartContext.jsx';
+import { useWishlist } from './context/WishlistContext.jsx';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faFilter, faTimes, faFire, faChevronRight, faChevronLeft, faStar, faTags, faBoxOpen, faThLarge, faList, faPercent, faSpinner } from '@fortawesome/free-solid-svg-icons';
+import ProductSkeleton from './ProductSkeleton.jsx';
+import { toast } from 'react-toastify';
+import useProducts from './hooks/useProducts.js';
+import ProductCard from './components/ProductCard.jsx';
+import ProductFilters from './components/ProductFilters.jsx';
+import { useSettingsQuery, useCategoriesQuery } from './hooks/useGlobalData.js';
+import { Helmet } from 'react-helmet-async';
+import { useTranslation } from 'react-i18next';
+
+// دالة لتوليد معرف فريد للحدث (لإلغاء التكرار مع CAPI)
+
+// دالة لتأمين الروابط وحماية الموقع من ثغرات XSS
+const sanitizeUrl = (url) => {
+    if (!url) return '';
+    // السماح فقط بالروابط الآمنة (http, https, مسار نسبي، blob، و data:image)
+    return /^(https?:\/\/|\/|blob:|data:image\/|mailto:|tel:)/i.test(url) ? url : '#';
+};
+
+// دالة لتأمين المسارات لمنع هجمات Open Redirect
+const getSafePath = (path) => {
+    if (path && path.startsWith('/') && !path.startsWith('//')) {
+        return path;
+    }
+    return '/';
+};
+
+// دالة لتحويل العمر/المقاس العربي إلى Slug إنجليزي نظيف لمحركات البحث
+const generateSizeSlug = (size) => {
+    if (!size) return '';
+    let slug = size.toString().trim().toLowerCase();
+    const map = {
+        'حديث الولادة': 'newborn',
+        'سنتين': '2-years',
+        'شهرين': '2-months',
+        'سنوات': 'years',
+        'سنة': 'years',
+        'شهور': 'months',
+        'أشهر': 'months',
+        'شهر': 'months'
+    };
+    for (const [ar, en] of Object.entries(map)) {
+        slug = slug.replace(new RegExp(ar, 'g'), `-${en}-`);
+    }
+    return slug.replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
+};
+
+// دالة لتحويل اللون العربي إلى Slug إنجليزي نظيف لمحركات البحث
+const generateColorSlug = (color) => {
+    if (!color) return '';
+    let slug = color.toString().trim().toLowerCase();
+    const map = {
+        'أحمر': 'red',
+        'احمر': 'red',
+        'أزرق': 'blue',
+        'ازرق': 'blue',
+        'أخضر': 'green',
+        'اخضر': 'green',
+        'أصفر': 'yellow',
+        'اصفر': 'yellow',
+        'أسود': 'black',
+        'اسود': 'black',
+        'أبيض': 'white',
+        'ابيض': 'white',
+        'وردي': 'pink',
+        'زهري': 'pink',
+        'بنفسجي': 'purple',
+        'برتقالي': 'orange',
+        'بني': 'brown',
+        'رصاصي': 'grey',
+        'رمادي': 'grey',
+        'ذهبي': 'gold',
+        'فضي': 'silver',
+        'بيجي': 'beige',
+        'بيج': 'beige',
+        'كحلي': 'navy',
+        'نيلي': 'navy',
+        'ماروني': 'maroon',
+        'خردلي': 'mustard',
+        'زيتوني': 'olive',
+        'مشمشي': 'apricot',
+        'فيروزي': 'turquoise',
+        'تركوازي': 'turquoise'
+    };
+    for (const [ar, en] of Object.entries(map)) {
+        slug = slug.replace(new RegExp(ar, 'g'), `-${en}-`);
+    }
+    return slug.replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
+};
+
+function ProductList({ categories: propCategories = [], showArchived = false }) {
+  const { categoryName } = useParams();
+  const { t, i18n } = useTranslation();
+  const { products, loading, error, minMaxPrice } = useProducts(showArchived);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortOrder, setSortOrder] = useState('');
+  const [categories, setCategories] = useState(propCategories);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [selectedBrand, setSelectedBrand] = useState(null);
+  const [selectedColor, setSelectedColor] = useState(null);
+  const [selectedSize, setSelectedSize] = useState(null);
+  const [priceRange, setPriceRange] = useState([0, 10000000]);
+  const [appliedPriceRange, setAppliedPriceRange] = useState([0, 10000000]);
+  const [hideOutOfStock, setHideOutOfStock] = useState(false);
+  const [activeImage, setActiveImage] = useState({});
+  const [isFiltersOpen, setIsFiltersOpen] = useState(window.innerWidth > 900);
+  const [addedProductId, setAddedProductId] = useState(null);
+  const [isResetting, setIsResetting] = useState(false);
+  const [slides, setSlides] = useState([]);
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [hasInitializedStockFilter, setHasInitializedStockFilter] = useState(false);
+  const [isSliderPaused, setIsSliderPaused] = useState(false); // حالة لإيقاف السلايدر عند وضع الماوس
+  const [displayCount, setDisplayCount] = useState(12); // حالة للتمرير اللانهائي
+  const [isFetchingMore, setIsFetchingMore] = useState(false); // حالة لظهور السكيليتون أثناء التمرير
+  const [isFiltering, setIsFiltering] = useState(false); // حالة لظهور السكيليتون عند تغيير الفلاتر
+  const loaderRef = useRef(null); // عنصر المراقبة لجلب المزيد
+  const isFetchingMoreRef = useRef(false); // مرجع لضمان عدم تكرار الاستدعاء في نفس اللحظة
+
+  // حالة اختيار نمط العرض (شبكي أو قائمة) للموبايل وحفظ التفضيل
+  const [layoutMode, setLayoutMode] = useState(() => {
+      return localStorage.getItem('mobileLayoutMode') || 'grid';
+  });
+
+  const { addToCart } = useCart();
+  const { toggleWishlist, isInWishlist } = useWishlist();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const urlSearchTerm = searchParams.get('search') || '';
+  const urlSortOrder = searchParams.get('sort') || '';
+  const urlBrand = searchParams.get('brand') || null;
+  const urlColor = searchParams.get('color') || null;
+  const urlSize = searchParams.get('size') || null;
+
+  const { data: settingsData, isSuccess: isSettingsSuccess } = useSettingsQuery();
+  const { data: categoriesData, isSuccess: isCategoriesSuccess } = useCategoriesQuery();
+
+  // دالة ذكية لاختيار الحقل المناسب للغة الحالية
+  const activeLang = i18n.language || 'ar';
+  const getLocalizedField = (obj, field) => {
+      if (activeLang === 'en' && obj[`${field}_en`]) return obj[`${field}_en`];
+      if (activeLang === 'ku' && obj[`${field}_ku`]) return obj[`${field}_ku`];
+      return obj[field] || '';
+  };
+
+  // تفعيل خيار إخفاء المنتجات النافذة تلقائياً بناءً على إعدادات المتجر
+  useEffect(() => {
+      if (isSettingsSuccess && settingsData && !hasInitializedStockFilter) {
+          if (settingsData.auto_hide_out_of_stock === 'true') {
+              setHideOutOfStock(true);
+          }
+          setHasInitializedStockFilter(true);
+      }
+  }, [isSettingsSuccess, settingsData, hasInitializedStockFilter]);
+
+  useEffect(() => {
+      setSearchTerm(urlSearchTerm);
+      setSortOrder(urlSortOrder);
+      setSelectedBrand(urlBrand);
+  }, [urlSearchTerm, urlSortOrder, urlBrand]);
+
+  // جلب إعدادات السلايدر
+  useEffect(() => {
+      if (isSettingsSuccess && settingsData && settingsData.home_slider) {
+          try {
+              setSlides(JSON.parse(settingsData.home_slider).filter(s => s.image_url));
+          } catch (err) {}
+      }
+  }, [isSettingsSuccess, settingsData]);
+
+  // تشغيل السلايدر تلقائياً
+  useEffect(() => {
+      if (slides.length <= 1 || isSliderPaused) return; // توقف عن العمل إذا كان الماوس فوق السلايدر
+      const timer = setInterval(() => {
+          setCurrentSlide(prev => (prev + 1) % slides.length);
+      }, 5000);
+      return () => clearInterval(timer);
+  }, [slides.length, currentSlide, isSliderPaused]);
+
+  const toggleLayoutMode = () => {
+      const newMode = layoutMode === 'grid' ? 'list' : 'grid';
+      setLayoutMode(newMode);
+      localStorage.setItem('mobileLayoutMode', newMode);
+  };
+
+  const nextSlide = () => setCurrentSlide(prev => (prev + 1) % slides.length);
+  const prevSlide = () => setCurrentSlide(prev => (prev - 1 + slides.length) % slides.length);
+
+  // إعدادات السحب والإفلات باللمس للسلايدر
+  const touchStartX = useRef(null);
+  const touchEndX = useRef(null);
+
+  const handleTouchStart = (e) => {
+      touchEndX.current = null;
+      touchStartX.current = e.targetTouches[0].clientX;
+      setIsSliderPaused(true); // إيقاف الحركة التلقائية مؤقتاً بمجرد وضع الإصبع
+  };
+
+  const handleTouchMove = (e) => {
+      touchEndX.current = e.targetTouches[0].clientX;
+  };
+
+  const handleTouchEnd = () => {
+      setIsSliderPaused(false); // إعادة تشغيل الحركة التلقائية بمجرد رفع الإصبع
+      if (!touchStartX.current || !touchEndX.current) return;
+      const distance = touchStartX.current - touchEndX.current;
+      if (distance < -40) nextSlide(); // السحب لليمين يعرض التالي (تقليل الرقم لسرعة الاستجابة)
+      if (distance > 40) prevSlide();  // السحب لليسار يعرض السابق
+  };
+
+  const updateURLParam = (key, value) => {
+      const newParams = new URLSearchParams(location.search);
+      if (value) newParams.set(key, value);
+      else newParams.delete(key);
+      navigate(`${getSafePath(location.pathname)}?${newParams.toString()}`, { replace: true });
+  };
+
+  const updateSearch = (term) => {
+      setSearchTerm(term);
+      updateURLParam('search', term);
+  };
+
+  const updateSortOrder = (sort) => { setSortOrder(sort); updateURLParam('sort', sort); };
+  const updateBrand = (brand) => { setSelectedBrand(brand); updateURLParam('brand', brand); };
+  const updateColor = (color) => { setSelectedColor(color); updateURLParam('color', color ? generateColorSlug(color) : null); };
+  const updateSize = (size) => { setSelectedSize(size); updateURLParam('size', size ? generateSizeSlug(size) : null); };
+
+  // تأخير استجابة فلتر السعر (Debounce)
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setAppliedPriceRange(priceRange);
+    }, 500);
+    return () => clearTimeout(handler);
+  }, [priceRange]);
+
+  // إعادة تعيين العداد عند تغيير أي فلتر
+  useEffect(() => {
+    setDisplayCount(12);
+  }, [searchTerm, sortOrder, selectedCategory, selectedBrand, selectedColor, selectedSize, appliedPriceRange, hideOutOfStock]);
+
+  const resetFilters = () => {
+    setSearchTerm('');
+    navigate(getSafePath(location.pathname)); // مسح الرابط من كلمة البحث
+    setSortOrder('');
+    setSelectedCategory(null);
+    setSelectedBrand(null);
+    setSelectedColor(null);
+    setSelectedSize(null);
+    
+    const defaultRange = (minMaxPrice && (minMaxPrice[0] !== 0 || minMaxPrice[1] !== 10000)) ? minMaxPrice : [0, 10000000];
+    setPriceRange(defaultRange);
+    setAppliedPriceRange(defaultRange);
+    setHideOutOfStock(false);
+    setIsResetting(true);
+    setTimeout(() => setIsResetting(false), 500);
+  };
+
+  // تأثير لمراقبة تغييرات الفلاتر وتشغيل السكيليتون مؤقتاً لمحاكاة التحميل
+  useEffect(() => {
+      if (loading || products.length === 0) return; // تجاهل أثناء التحميل الأساسي الأول
+      setIsFiltering(true);
+      const timer = setTimeout(() => {
+          setIsFiltering(false);
+      }, 400); // مدة ظهور السكيليتون (400 مللي ثانية = أقل من نصف ثانية)
+      return () => clearTimeout(timer);
+  }, [selectedCategory, selectedBrand, selectedColor, selectedSize, appliedPriceRange, sortOrder, searchTerm, hideOutOfStock]);
+
+  const showNotification = (message) => {
+    toast.success(message);
+  };
+
+  useEffect(() => {
+    if (minMaxPrice && minMaxPrice.length === 2 && (minMaxPrice[0] !== 0 || minMaxPrice[1] !== 10000000)) {
+        setPriceRange([...minMaxPrice]);
+        setAppliedPriceRange([...minMaxPrice]);
+    }
+  }, [minMaxPrice]);
+
+  useEffect(() => {
+    if (categoryName) {
+      const decodedName = decodeURIComponent(categoryName);
+      if (categories && categories.length > 0) {
+        const matchedCategory = categories.find(c => c.slug === decodedName || c.name === decodedName);
+        setSelectedCategory(matchedCategory ? matchedCategory.name : decodedName);
+      } else {
+        setSelectedCategory(decodedName);
+      }
+    } else {
+      setSelectedCategory(null);
+    }
+  }, [categoryName, categories]);
+
+  useEffect(() => {
+    if (propCategories && propCategories.length > 0) {
+      setCategories(propCategories);
+    }
+  }, [propCategories]);
+
+  useEffect(() => {
+      if (isCategoriesSuccess && categoriesData) {
+          setCategories(categoriesData);
+      }
+  }, [isCategoriesSuccess, categoriesData]);
+
+  const getProductPrice = (product) => {
+    if (product.variants && product.variants.length > 0) {
+      return Math.min(...product.variants.map(v => {
+          return (v.sale_price > 0 && v.sale_price < v.selling_price) ? v.sale_price : v.selling_price;
+      }));
+    }
+    return Infinity;
+  };
+
+  const uniqueColors = useMemo(() => Array.isArray(products) ? [...new Map(products.flatMap(p =>
+    Array.isArray(p.variants) ? p.variants.flatMap(v =>
+      Array.isArray(v.attributes) ? v.attributes.filter(a => a.property_type === 'color').map(a => [a.value, a]) : []
+    ) : []
+  )).values()] : [], [products]);
+
+  const uniqueSizes = useMemo(() => Array.isArray(products) ? [...new Map(products.flatMap(p =>
+    Array.isArray(p.variants) ? p.variants.flatMap(v =>
+      Array.isArray(v.attributes) ? v.attributes.filter(a => a.property_name === 'المقاس' || a.property_name === 'العمر').map(a => [a.value, a]) : []
+    ) : []
+  )).values()].sort((a, b) => String(a.value).localeCompare(String(b.value))) : [], [products]);
+
+  // مطابقة الـ Slug الإنجليزي الموجود في الرابط مع القيمة العربية الأصلية (عند فتح الرابط مباشرة)
+  useEffect(() => {
+      if (urlSize && uniqueSizes.length > 0) {
+          if (!selectedSize || generateSizeSlug(selectedSize) !== urlSize) {
+              const matchedSize = uniqueSizes.find(s => generateSizeSlug(s) === urlSize);
+              if (matchedSize) {
+                  setSelectedSize(matchedSize);
+              }
+          }
+      } else if (!urlSize && selectedSize !== null) {
+          setSelectedSize(null);
+      }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlSize, products]);
+
+  // مطابقة الـ Slug الإنجليزي الموجود في الرابط مع القيمة العربية الأصلية للون (عند فتح الرابط مباشرة)
+  useEffect(() => {
+      if (urlColor && uniqueColors.length > 0) {
+          if (!selectedColor || generateColorSlug(selectedColor) !== urlColor) {
+              const matchedColor = uniqueColors.find(c => generateColorSlug(c.value) === urlColor);
+              if (matchedColor) {
+                  setSelectedColor(matchedColor.value);
+              }
+          }
+      } else if (!urlColor && selectedColor !== null) {
+          setSelectedColor(null);
+      }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlColor, products]);
+
+  const getFilterCount = (type, value) => {
+    if (!Array.isArray(products)) return 0;
+    return products.filter(product => {
+      const totalStock = product.variants ? product.variants.reduce((sum, v) => sum + (parseInt(v.stock_quantity) || 0), 0) : 0;
+      const hasLastPiece = product.variants ? product.variants.some(v => parseInt(v.stock_quantity) === 1) : false;
+      let matchCat = selectedCategory ? (Array.isArray(product.category) ? product.category.includes(selectedCategory) : (product.category && typeof product.category === 'string' ? product.category.includes(selectedCategory) : product.category === selectedCategory)) : true;
+      
+      // التعديل الاحترافي: إدراج المنتج تلقائياً في القسم إذا كانت كميته 1
+      if (selectedCategory && (selectedCategory.trim() === 'قطع اخيرة' || selectedCategory.trim() === 'قطع أخيرة' || selectedCategory.includes('قطع اخير')) && hasLastPiece) {
+          matchCat = true;
+      }
+
+      const matchBrand = selectedBrand ? product.brand === selectedBrand : true;
+      const searchName = getLocalizedField(product, 'name');
+      const searchDesc = getLocalizedField(product, 'description');
+      const matchSearch = searchName.toLowerCase().includes(searchTerm.toLowerCase()) || searchDesc.toLowerCase().includes(searchTerm.toLowerCase());
+      const minP = appliedPriceRange[0] === '' || isNaN(appliedPriceRange[0]) ? 0 : Number(appliedPriceRange[0]);
+      const maxP = appliedPriceRange[1] === '' || isNaN(appliedPriceRange[1]) ? Infinity : Number(appliedPriceRange[1]);
+      const matchPrice = getProductPrice(product) >= minP && getProductPrice(product) <= maxP;
+      
+      let matchVariant = true;
+      const testColor = type === 'color' ? value : selectedColor;
+      const testSize = type === 'size' ? value : selectedSize;
+
+      if (testColor || testSize || hideOutOfStock) {
+          matchVariant = Array.isArray(product.variants) && product.variants.some(v => {
+              let vMatchColor = testColor ? Array.isArray(v.attributes) && v.attributes.some(a => a.property_type === 'color' && a.value === testColor) : true;
+              let vMatchSize = testSize ? Array.isArray(v.attributes) && v.attributes.some(a => (a.property_name === 'المقاس' || a.property_name === 'العمر') && a.value === testSize) : true;
+              
+              // التعديل الاحترافي الأول: إجبار الفلتر على إخفاء المتغير إذا كانت كميته صفر
+              let vMatchStock = parseInt(v.stock_quantity) > 0;
+
+              return vMatchColor && vMatchSize && vMatchStock;
+          });
+      }
+
+      return matchCat && matchBrand && matchSearch && matchPrice && matchVariant;
+    }).length;
+  };
+
+  const filteredProducts = useMemo(() => {
+      return Array.isArray(products) ? products.filter(product => {
+    const totalStock = product.variants ? product.variants.reduce((sum, v) => sum + (parseInt(v.stock_quantity) || 0), 0) : 0;
+    const hasLastPiece = product.variants ? product.variants.some(v => parseInt(v.stock_quantity) === 1) : false;
+    let matchCat = selectedCategory ? (Array.isArray(product.category) ? product.category.includes(selectedCategory) : (product.category && typeof product.category === 'string' ? product.category.includes(selectedCategory) : product.category === selectedCategory)) : true;
+    
+    // التعديل الاحترافي: إدراج المنتج تلقائياً في القسم إذا كانت كميته 1
+    if (selectedCategory && (selectedCategory.trim() === 'قطع اخيرة' || selectedCategory.trim() === 'قطع أخيرة' || selectedCategory.includes('قطع اخير')) && hasLastPiece) {
+        matchCat = true;
+    }
+
+    const matchBrand = selectedBrand ? product.brand === selectedBrand : true;
+    const searchName = getLocalizedField(product, 'name');
+    const searchDesc = getLocalizedField(product, 'description');
+    const matchSearch = searchName.toLowerCase().includes(searchTerm.toLowerCase()) || searchDesc.toLowerCase().includes(searchTerm.toLowerCase());
+    const minP = appliedPriceRange[0] === '' || isNaN(appliedPriceRange[0]) ? 0 : Number(appliedPriceRange[0]);
+    const maxP = appliedPriceRange[1] === '' || isNaN(appliedPriceRange[1]) ? Infinity : Number(appliedPriceRange[1]);
+    const matchPrice = getProductPrice(product) >= minP && getProductPrice(product) <= maxP;
+
+    let matchVariant = true;
+    if (selectedColor || selectedSize || hideOutOfStock) {
+        matchVariant = Array.isArray(product.variants) && product.variants.some(v => {
+            let vMatchColor = selectedColor ? Array.isArray(v.attributes) && v.attributes.some(a => a.property_type === 'color' && a.value === selectedColor) : true;
+            let vMatchSize = selectedSize ? Array.isArray(v.attributes) && v.attributes.some(a => (a.property_name === 'المقاس' || a.property_name === 'العمر') && a.value === selectedSize) : true;
+            
+            // التعديل الاحترافي الثاني: استبعاد المنتجات فوراً إذا كان المقاس/اللون المختار نافذ الكمية
+            let vMatchStock = parseInt(v.stock_quantity) > 0;
+
+            return vMatchColor && vMatchSize && vMatchStock;
+        });
+    }
+
+    return matchCat && matchBrand && matchSearch && matchPrice && matchVariant;
+  }).map(product => {
+      // التعديل الذكي: تغيير الصورة الرئيسية للمنتج لتطابق اللون الذي فلتر به الزبون
+      if (selectedColor) {
+          const matchingVariantWithImage = product.variants?.find(v => 
+              v.image_url && v.image_url.trim() !== '' && v.attributes?.some(a => 
+                  (a.property_type === 'color' || a.property_name === 'اللون') && a.value === selectedColor
+              )
+          );
+          if (matchingVariantWithImage) {
+            return { ...product, image_url: matchingVariantWithImage.image_url, name: getLocalizedField(product, 'name') || product.name, description: getLocalizedField(product, 'description') || product.description };
+          }
+      }
+    return { ...product, name: getLocalizedField(product, 'name') || product.name, description: getLocalizedField(product, 'description') || product.description };
+  }).sort((a, b) => {
+    // 1. الأولوية المطلقة للمنتجات المثبتة (المميزة)
+    const isPinnedA = a.settings?.is_pinned ? 1 : 0;
+    const isPinnedB = b.settings?.is_pinned ? 1 : 0;
+    
+    if (isPinnedA !== isPinnedB) {
+        return isPinnedB - isPinnedA; // المثبت (1) يظهر قبل غير المثبت (0)
+    }
+
+    if (!sortOrder) {
+        // ترتيب تلقائي: عرض المنتجات المتوفرة بكثرة في الأعلى
+        const stockA = a.variants ? a.variants.reduce((sum, v) => sum + (parseInt(v.stock_quantity) || 0), 0) : 0;
+        const stockB = b.variants ? b.variants.reduce((sum, v) => sum + (parseInt(v.stock_quantity) || 0), 0) : 0;
+        return stockB - stockA; // فرز تنازلي حسب إجمالي الكمية
+    }
+    if (sortOrder === 'best-selling') return (b.sales_count || 0) - (a.sales_count || 0);
+    const priceA = getProductPrice(a);
+    const priceB = getProductPrice(b);
+    return sortOrder === 'asc' ? priceA - priceB : priceB - priceA;
+  }) : [];
+  }, [products, selectedCategory, selectedBrand, searchTerm, appliedPriceRange, selectedColor, selectedSize, hideOutOfStock, sortOrder, activeLang]);
+
+  const brands = useMemo(() => Array.isArray(products) ? [...new Set(products.map(p => p.brand).filter(Boolean))] : [], [products]);
+  
+  const newArrivals = useMemo(() => Array.isArray(products) ? [...products].sort((a, b) => b.id - a.id).slice(0, 10).map(p => ({
+      ...p, name: getLocalizedField(p, 'name') || p.name, description: getLocalizedField(p, 'description') || p.description
+  })) : [], [products, activeLang]);
+
+  // المنتجات التي سيتم عرضها بناءً على التمرير
+  const displayedProducts = useMemo(() => filteredProducts.slice(0, displayCount), [filteredProducts, displayCount]);
+
+  // إعداد مراقب التمرير (Intersection Observer)
+  const handleObserver = useCallback((entries) => {
+      const target = entries[0];
+      if (target.isIntersecting && !isFetchingMoreRef.current) {
+          isFetchingMoreRef.current = true;
+          setIsFetchingMore(true);
+          
+          // تأخير زمني بسيط لمحاكاة التحميل وإظهار تأثير السكيليتون بشكل أنيق
+          setTimeout(() => {
+              setDisplayCount(prev => prev + 12);
+              setIsFetchingMore(false);
+              isFetchingMoreRef.current = false;
+          }, 600); // يمكنك تقليل أو زيادة المدة (600 = أكثر من نصف ثانية بقليل)
+      }
+  }, []);
+
+  useEffect(() => {
+      const observer = new IntersectionObserver(handleObserver, { root: null, rootMargin: "400px", threshold: 0.1 });
+      if (loaderRef.current) {
+          observer.observe(loaderRef.current);
+      }
+      return () => observer.disconnect();
+  }, [handleObserver, loading, displayCount, filteredProducts.length, isFiltering]);
+
+  const handlePriceChange = (e, type) => {
+    const val = e.target.value;
+    const value = val === '' ? '' : parseInt(val);
+    
+    // تطبيق القيود لمنع التداخل فقط عند السحب، للسماح بالكتابة اليدوية بحرية
+    if (e.target.type === 'range') {
+      if (type === 'min') {
+        setPriceRange([Math.min(value, priceRange[1] - 500), priceRange[1]]);
+      } else {
+        setPriceRange([priceRange[0], Math.max(value, priceRange[0] + 500)]);
+      }
+    } else {
+      if (type === 'min') {
+        setPriceRange([value, priceRange[1]]);
+      } else {
+        setPriceRange([priceRange[0], value]);
+      }
+    }
+  };
+
+  const handleColorClick = (e, product, colorValue) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const variantWithImage = product.variants.find(v => 
+        v.attributes.some(a => a.value === colorValue) && v.image_url
+    );
+
+    const imageToShow = variantWithImage ? variantWithImage.image_url : product.image_url;
+    setActiveImage(prev => ({ ...prev, [product.id]: imageToShow }));
+  };
+
+  const handleQuickAdd = (e, product) => {
+    e.preventDefault();
+    if (product.variants && product.variants.length > 0) {
+      if (product.variants.length === 1) {
+        const variant = product.variants[0];
+        addToCart(product, variant);
+        showNotification('تمت الإضافة للسلة 🛒', product);
+        setAddedProductId(product.id);
+        setTimeout(() => setAddedProductId(null), 2000);
+        return;
+
+      } else {
+        navigate(`/product/${product.slug || product.id}`);
+      }
+    }
+  };
+
+  const discountedProducts = useMemo(() => Array.isArray(products) ? products.filter(product => 
+    Array.isArray(product.variants) && product.variants.some(v => v.sale_price > 0 && v.sale_price < v.selling_price)
+  ) : [], [products]);
+
+  const hasActiveFilters = 
+      (searchTerm && searchTerm !== '') ||
+      selectedColor !== null ||
+      selectedSize !== null ||
+      selectedBrand !== null ||
+      hideOutOfStock === true ||
+      (sortOrder && sortOrder !== '') ||
+        (priceRange && minMaxPrice && (priceRange[0] !== minMaxPrice[0] || priceRange[1] !== minMaxPrice[1]));
+  const isHomePage = !categoryName && !searchTerm && !selectedBrand && !selectedColor && !selectedSize;
+
+  // إعداد Meta Tags ديناميكية للصفحة (أقسام، بحث، أو رئيسية)
+  const currentCategoryObj = categories?.find(c => c.name === selectedCategory || c.slug === selectedCategory);
+  const categoryLocalizedName = currentCategoryObj ? (getLocalizedField(currentCategoryObj, 'name') || currentCategoryObj.name) : selectedCategory;
+  const categoryDesc = currentCategoryObj ? (getLocalizedField(currentCategoryObj, 'description') || currentCategoryObj.description) : null;
+  
+  const resolveImageUrl = (img) => {
+      if (!img) return null;
+      return img.startsWith('http') ? img : `https://kida-iq.app${img.startsWith('/') ? '' : '/'}${img}`;
+  };
+  
+  const pageTitle = selectedCategory 
+      ? `${categoryLocalizedName} | ${t('store_name', 'متجر كيدا شوب')}` 
+      : searchTerm 
+          ? `${t('nav.search', 'البحث')}: ${searchTerm} | ${t('store_name', 'متجر كيدا شوب')}`
+          : `${t('nav.home', 'الرئيسية')} | ${t('store_name', 'متجر كيدا شوب')}`;
+
+  const pageDescription = categoryDesc || (selectedCategory 
+      ? `تصفح أحدث تشكيلة من ${categoryLocalizedName} في ${t('store_name', 'متجر كيدا شوب')}.`
+      : `تسوق أحدث صيحات الموضة للأطفال من ${t('store_name', 'متجر كيدا شوب')}.`);
+
+  const pageImage = resolveImageUrl(currentCategoryObj?.image_url) || (slides.length > 0 ? resolveImageUrl(slides[0].image_url) : null);
+  
+  const pageUrl = selectedCategory 
+      ? `https://kida-iq.app/category/${encodeURIComponent(currentCategoryObj?.slug || selectedCategory)}`
+      : searchTerm 
+          ? `https://kida-iq.app/?search=${encodeURIComponent(searchTerm)}`
+          : `https://kida-iq.app/`;
+
+  // إعداد ItemList Schema (البيانات المنظمة لقائمة المنتجات)
+  const itemListSchema = filteredProducts.length > 0 ? {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      "itemListElement": filteredProducts.map((p, index) => ({
+          "@type": "ListItem",
+          "position": index + 1,
+          "url": `https://kida-iq.app/product/${p.slug || p.id}`,
+          "name": p.name
+      }))
+  } : null;
+
+  if (error) return <div className="container error">Error: {error}</div>;
+
+  return (
+    <>
+        <Helmet>
+            <title>{pageTitle}</title>
+            <meta name="description" content={pageDescription} />
+            <meta property="og:type" content="website" />
+            <meta property="og:title" content={pageTitle} />
+            <meta property="og:description" content={pageDescription} />
+            {pageImage && <meta property="og:image" content={pageImage} />}
+            <meta property="og:url" content={pageUrl} />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:title" content={pageTitle} />
+            <meta name="twitter:description" content={pageDescription} />
+            {pageImage && <meta name="twitter:image" content={pageImage} />}
+            <link rel="canonical" href={pageUrl} />
+            {itemListSchema && (
+                <script type="application/ld+json">
+                    {JSON.stringify(itemListSchema).replace(/</g, '\\u003c')}
+                </script>
+            )}
+        </Helmet>
+    {/* ⚡ التحميل المسبق لصورة السلايدر الأولى لتسريع عرض الصفحة (LCP) */}
+    {isHomePage && slides.length > 0 && slides[0].image_url && (
+        <Helmet>
+            <link rel="preload" as="image" href={sanitizeUrl(slides[0].image_url)} fetchpriority="high" />
+        </Helmet>
+    )}
+    <div className="container product-page-wrapper">
+      
+      {/* السلايدر الرئيسي */}
+      {isHomePage && slides.length > 0 && (
+        <div 
+            className="hero-slider-container"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onMouseEnter={() => setIsSliderPaused(true)} // إيقاف عند دخول الماوس
+            onMouseLeave={() => setIsSliderPaused(false)} // تشغيل عند خروج الماوس
+        >
+            {slides.map((slide, index) => (
+                <div key={slide.id} className={`hero-slide ${index === currentSlide ? 'active' : ''}`}>
+                    {slide.link ? (
+                        <Link to={sanitizeUrl(slide.link)} style={{ display: 'block', width: '100%', height: '100%' }}>
+                            <img src={sanitizeUrl(slide.image_url)} alt={slide.title || 'Slide'} loading={index === 0 ? "eager" : "lazy"} fetchpriority={index === 0 ? "high" : "auto"} decoding="async" width="1200" height="450" />
+                            {slide.title && (
+                                <div className="slide-content">
+                                    <h2>{slide.title}</h2>
+                                    {slide.subtitle && <p>{slide.subtitle}</p>}
+                                </div>
+                            )}
+                        </Link>
+                    ) : (
+                        <>
+                            <img src={sanitizeUrl(slide.image_url)} alt={slide.title || 'Slide'} loading={index === 0 ? "eager" : "lazy"} fetchpriority={index === 0 ? "high" : "auto"} decoding="async" width="1200" height="450" />
+                            {slide.title && (
+                                <div className="slide-content">
+                                    <h2>{slide.title}</h2>
+                                    {slide.subtitle && <p>{slide.subtitle}</p>}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+            ))}
+            {slides.length > 1 && (
+                <>
+                    <div className="slider-dots">
+                        {slides.map((_, idx) => (
+                            <span key={idx} className={`slider-dot ${idx === currentSlide ? 'active' : ''}`} onClick={() => setCurrentSlide(idx)}></span>
+                        ))}
+                    </div>
+                </>
+            )}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '15px', width: '100%', flexWrap: 'wrap', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <button 
+              className={`filter-toggle-btn ${isFiltersOpen ? 'active' : ''}`} 
+              onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+              style={{ marginBottom: 0 }}
+            >
+              <FontAwesomeIcon icon={isFiltersOpen ? faTimes : faFilter} /> {isFiltersOpen ? t('store.close_filters') : t('store.filter_sort')}
+            </button>
+            {hasActiveFilters && (
+                <button 
+                    className={`reset-filters-btn ${isResetting ? 'resetting' : ''}`}
+                    onClick={resetFilters}
+                    style={{ margin: 0, padding: '8px 16px', borderRadius: '8px', height: 'fit-content' }}
+                >
+                    <FontAwesomeIcon icon={faTimes} /> {t('store.clear_filters')}
+                </button>
+            )}
+        </div>
+        
+        {/* زر تبديل العرض (للموبايل فقط) مدفوع لجهة اليسار */}
+        <button
+            className="layout-toggle-btn mobile-only"
+            onClick={toggleLayoutMode}
+            title={layoutMode === 'grid' ? t('store.list_view') : t('store.grid_view')}
+            style={{ marginRight: 'auto' }}
+        >
+            <FontAwesomeIcon icon={layoutMode === 'grid' ? faList : faThLarge} />
+        </button>
+      </div>
+
+      {/* طبقة التظليل الخلفية عند فتح الفلاتر على الموبايل */}
+      <div 
+          className={`filters-overlay ${isFiltersOpen ? 'show' : ''}`} 
+          onClick={() => setIsFiltersOpen(false)}
+      ></div>
+
+      <div className="product-layout">
+        <ProductFilters
+            isFiltersOpen={isFiltersOpen}
+            setIsFiltersOpen={setIsFiltersOpen}
+            searchTerm={searchTerm}
+            setSearchTerm={updateSearch}
+            isResetting={isResetting}
+            resetFilters={resetFilters}
+            uniqueColors={uniqueColors}
+            selectedColor={selectedColor}
+            setSelectedColor={updateColor}
+            getFilterCount={getFilterCount}
+            uniqueSizes={uniqueSizes}
+            selectedSize={selectedSize}
+            setSelectedSize={updateSize}
+            priceRange={priceRange}
+            minMaxPrice={minMaxPrice}
+            handlePriceChange={handlePriceChange}
+            sortOrder={sortOrder}
+            setSortOrder={updateSortOrder}
+            showArchived={showArchived}
+            brands={brands}
+            selectedBrand={selectedBrand}
+            setSelectedBrand={updateBrand}
+            hideOutOfStock={hideOutOfStock}
+            setHideOutOfStock={setHideOutOfStock}
+        />
+
+        <main className="products-main">
+          
+          {/* قسم وصل حديثاً */}
+          {isHomePage && !hasActiveFilters && newArrivals.length > 0 && (
+              <div className="new-arrivals-section" 
+                  onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'translateY(-5px)';
+                      e.currentTarget.style.boxShadow = '0 15px 50px rgba(229, 142, 79, 0.15)';
+                  }}
+                  onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = '0 10px 40px rgba(229, 142, 79, 0.08)';
+                  }}
+                  style={{ 
+              marginBottom: '15px',
+                  backgroundColor: 'var(--bg-card)',
+                  padding: '15px 5px',
+                  borderRadius: '24px',
+                  boxShadow: '0 10px 40px rgba(229, 142, 79, 0.08)',
+                  border: '1px solid rgba(229, 142, 79, 0.15)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.3s ease',
+                  transform: 'translateY(0)'
+              }}>
+                  {/* خلفية زينة خفيفة للقسم */}
+                  <div style={{ position: 'absolute', top: '-50px', right: '-50px', width: '150px', height: '150px', background: 'radial-gradient(circle, rgba(229,142,79,0.15) 0%, rgba(255,255,255,0) 70%)', borderRadius: '50%', zIndex: 0 }}></div>
+                  
+                  <h2 style={{ position: 'relative', zIndex: 1, color: 'var(--text-main)', marginBottom: '10px', padding: '0 10px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.5rem' }}>
+                      <div style={{ width: '40px', height: '40px', backgroundColor: 'rgba(229,142,79,0.1)', color: 'var(--primary-color)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
+                          <FontAwesomeIcon icon={faStar} />
+                      </div>
+                      {t('store.new_arrivals')}
+                  </h2>
+                  <div className="product-list" style={{ position: 'relative', zIndex: 1, display: 'block', padding: '0', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', margin: 0 }}>
+                      <div className="horizontal-scroll-wrapper">
+                          {newArrivals.map((product, index) => (
+                              <ProductCard
+                                  key={product.id}
+                                  product={product}
+                                  isInWishlist={isInWishlist}
+                                  toggleWishlist={toggleWishlist}
+                                  showNotification={showNotification}
+                                  addedProductId={addedProductId}
+                                  handleQuickAdd={handleQuickAdd}
+                                  activeImage={activeImage}
+                                  handleColorClick={handleColorClick}
+                                  isPriority={index < 4} // إعطاء أولوية قصوى لأول 4 منتجات في الشريط
+                              />
+                          ))}
+                      </div>
+                  </div>
+              </div>
+          )}
+
+          {isHomePage && !hasActiveFilters && (
+              <h2 style={{ color: 'var(--text-main)', margin: '10px 0 20px 0', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.5rem' }}>
+                  <div style={{ width: '40px', height: '40px', backgroundColor: 'rgba(52, 152, 219, 0.1)', color: '#3498db', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
+                      <FontAwesomeIcon icon={faTags} />
+                  </div>
+                  {t('store.browse_all_products')}
+              </h2>
+          )}
+
+          <div className={`product-list ${layoutMode === 'list' ? 'list-view' : 'grid-view'}`}>
+            {loading || isFiltering ? (
+              Array.from({ length: 8 }).map((_, index) => (
+                <ProductSkeleton key={index} />
+              ))
+            ) : (
+          displayedProducts.map((product, index) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    isInWishlist={isInWishlist}
+                    toggleWishlist={toggleWishlist}
+                    showNotification={showNotification}
+                    addedProductId={addedProductId}
+                    handleQuickAdd={handleQuickAdd}
+                    activeImage={activeImage}
+                    handleColorClick={handleColorClick}
+                    isPriority={!hasActiveFilters && isHomePage ? index < 6 : index < 4} // أول 6 منتجات في الرئيسية أو 4 في الفلاتر
+                  />
+              ))
+            )}
+
+            {/* عرض تأثير السكيليتون عند التمرير لأسفل داخل نفس الشبكة */}
+            {isFetchingMore && (
+                Array.from({ length: layoutMode === 'list' ? 2 : 4 }).map((_, index) => (
+                    <ProductSkeleton key={`scroll-skeleton-${index}`} />
+                ))
+            )}
+
+            {filteredProducts.length === 0 && !loading && !isFiltering && (
+                <div className="no-products-message" style={{ textAlign: 'center', padding: '50px 20px' }}>
+                    <FontAwesomeIcon icon={faBoxOpen} className="empty-box-icon" style={{ fontSize: '4rem', color: 'var(--primary-color)', marginBottom: '15px' }} />
+                    <p style={{ fontSize: '1.2rem', color: 'var(--text-secondary)', margin: 0 }}>{t('store.no_products_found')}</p>
+                </div>
+            )}
+          </div>
+
+      {/* عنصر المراقبة (مخفي) لجلب المزيد من المنتجات */}
+      {displayCount < filteredProducts.length && !loading && !isFiltering && (
+          <div ref={loaderRef} style={{ width: '100%', height: '20px' }}></div>
+      )}
+
+          {/* قسم المنتجات المخفضة */}
+          {!showArchived && !searchTerm && !selectedCategory && !selectedBrand && discountedProducts.length > 0 && (
+            <div className="discounted-section" 
+                onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-5px)';
+                    e.currentTarget.style.boxShadow = '0 15px 50px rgba(220, 20, 60, 0.15)';
+                }}
+                onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 10px 40px rgba(220, 20, 60, 0.08)';
+                }}
+                style={{ 
+                marginTop: '40px', 
+                marginBottom: '40px',
+                backgroundColor: 'rgba(220, 20, 60, 0.04)',
+                padding: '15px 5px',
+                borderRadius: '24px',
+                boxShadow: '0 10px 40px rgba(220, 20, 60, 0.08)',
+                border: '1px solid rgba(220, 20, 60, 0.15)',
+                position: 'relative',
+                overflow: 'hidden',
+                transition: 'all 0.3s ease',
+                transform: 'translateY(0)'
+            }}>
+              {/* خلفية زينة خفيفة للقسم */}
+              <div style={{ position: 'absolute', bottom: '-50px', left: '-50px', width: '150px', height: '150px', background: 'radial-gradient(circle, rgba(220,20,60,0.1) 0%, rgba(255,255,255,0) 70%)', borderRadius: '50%', zIndex: 0 }}></div>
+
+              <h2 style={{ position: 'relative', zIndex: 1, color: 'var(--text-main)', marginBottom: '10px', padding: '0 10px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.5rem' }}>
+                <div style={{ width: '40px', height: '40px', backgroundColor: 'rgba(220, 20, 60, 0.1)', color: '#DC143C', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
+                    <FontAwesomeIcon icon={faPercent} />
+                </div>
+                {t('store.special_offers')}
+              </h2>
+              <div className="product-list" style={{ position: 'relative', zIndex: 1, display: 'block', padding: '0', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', margin: 0 }}>
+                <div className="horizontal-scroll-wrapper">
+                {Array.isArray(discountedProducts) && discountedProducts.map(product => (
+                    <ProductCard
+                        key={product.id}
+                        product={product}
+                        isInWishlist={isInWishlist}
+                        toggleWishlist={toggleWishlist}
+                        showNotification={showNotification}
+                        addedProductId={addedProductId}
+                        handleQuickAdd={handleQuickAdd}
+                        activeImage={activeImage}
+                        handleColorClick={handleColorClick}
+                    />
+                ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+    </>
+  );
+}
+
+export default ProductList;

@@ -1,0 +1,9 @@
+@echo off
+echo Building the React app...
+call npm run build
+echo.
+echo Syncing with Capacitor Android...
+call npx cap sync android
+echo.
+echo Opening Android Studio...
+call npx cap open android

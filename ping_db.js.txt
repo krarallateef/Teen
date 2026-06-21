@@ -1,0 +1,41 @@
+const { Client } = require('pg');
+const dotenv = require('dotenv');
+const path = require('path');
+
+// 1. محاولة تحميل ملف الإعدادات
+const result = dotenv.config({ path: path.join(__dirname, '.env') });
+
+if (result.error) {
+    console.error("❌ لم يتم العثور على ملف .env! تأكد من وجود النقطة في بداية الاسم.");
+    process.exit(1);
+}
+
+// 2. فحص وجود الرابط
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+    console.error("❌ تم العثور على الملف، لكن DATABASE_URL غير موجودة بداخله.");
+    process.exit(1);
+}
+
+// 3. محاولة الـ Ping (الاتصال)
+const client = new Client({ connectionString });
+
+async function checkConnection() {
+    try {
+        console.log("⏳ جاري محاولة الاتصال بسيرفر Neon...");
+        await client.connect();
+        console.log("✅ تم الاتصال بنجاح! الرابط سليم تماماً.");
+        
+        const res = await client.query('SELECT NOW()');
+        console.log("📊 توقيت السيرفر الحالي:", res.rows[0].now);
+        
+        await client.end();
+    } catch (err) {
+        console.error("❌ فشل الاتصال! تأكد من صحة الرابط أو جدار الحماية (Firewall).");
+        console.error("خطأ النظام:", err.message);
+    } finally {
+        process.exit();
+    }
+}
+
+checkConnection();

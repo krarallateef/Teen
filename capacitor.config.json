@@ -1,0 +1,14 @@
+{
+  "appId": "com.kida_iq.shop.official",  // ⬅️ غير الداش إلى آندر سكور هنا
+  "appName": "كيدا شوب",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "ios": {
+    "appId": "com.kida_iq.shop.official",
+    "buildNumber": "45",
+    "developmentTeam": "3HF445STUK"
+  },
+  "android": {
+    "appId": "com.kida_iq.shop.official"
+  }
+}

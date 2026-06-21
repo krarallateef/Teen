@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@capgo/capacitor-app-tracking-transparency": "^8.1.6"
+  }
+}

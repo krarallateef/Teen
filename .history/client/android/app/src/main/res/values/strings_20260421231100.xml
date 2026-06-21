@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">كيدا شوب</string>
+    <string name="title_activity_main">كيدا شوب</string>
+    <string name="package_name">com.kida_iq.shop.official</string>
+    <string name="custom_url_scheme">com.kida_iq.shop.official</string>
+    <string name="facebook_app_id">1463888288547422</string>
+    <string name="facebook_client_token">37172d627fd05a4180c5cf4d958ad545</string>
+    <string name="fb_login_protocol_scheme">fb1463888288547422</string>
+</resources>

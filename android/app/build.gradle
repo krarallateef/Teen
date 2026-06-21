@@ -1,0 +1,78 @@
+
+apply plugin: 'com.android.application'
+
+android {
+    // ✅ تم إرجاع الـ debug للافتراضي الذاتي، وحذف المسار الخارجي المتعارض T:\
+    signingConfigs {
+        debug {
+            // يترك فارغاً هنا، حيث يقوم أندرويد ستوديو تلقائياً بتوقيعه بمفتاح الـ debug الافتراضي المدمج في حاسبتك
+        }
+    }
+    namespace = "com.kida_iq.shop.official"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.kida_iq.shop.official"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 19
+        versionName "2.3.11"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        multiDexEnabled true
+        aaptOptions {
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // 🔐 عندما تحتاج بناء النسخة النهائية (AAB)، ستقوم بطلب التوقيع من واجهة أندرويد ستوديو مباشرة
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+    
+    // إضافة مكتبات Google Firebase
+    implementation platform('com.google.firebase:firebase-bom:32.7.0')
+    implementation 'com.google.firebase:firebase-analytics-ktx'
+    // implementation 'com.google.firebase:firebase-crashlytics-ktx' // 🔴 تم التعطيل لأنها تسبب انهياراً بدون تفعيل البلوجن
+    implementation 'com.google.firebase:firebase-messaging-ktx'
+    implementation 'androidx.multidex:multidex:2.0.1'
+
+    constraints {
+        implementation 'io.netty:netty-codec-http:4.1.130.Final'
+        implementation 'io.netty:netty-codec-http2:4.1.130.Final'
+        implementation 'com.google.protobuf:protobuf-java:3.25.5'
+        implementation 'com.google.protobuf:protobuf-java-util:3.25.5'
+        implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
+    }
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+        // apply plugin: 'com.google.firebase.crashlytics' // قم بإزالة التعليق إذا أضفت البلوجن الخاص بـ Crashlytics في ملف build.gradle (مستوى المشروع)
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

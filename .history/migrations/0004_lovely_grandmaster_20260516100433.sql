@@ -1,0 +1,20 @@
+ALTER TABLE `attributes` ADD `value_en` text;--> statement-breakpoint
+ALTER TABLE `attributes` ADD `value_ku` text;--> statement-breakpoint
+ALTER TABLE `categories` ADD `name_en` text;--> statement-breakpoint
+ALTER TABLE `categories` ADD `name_ku` text;--> statement-breakpoint
+ALTER TABLE `categories` ADD `description_en` text;--> statement-breakpoint
+ALTER TABLE `categories` ADD `description_ku` text;--> statement-breakpoint
+ALTER TABLE `collections` ADD `name_en` text;--> statement-breakpoint
+ALTER TABLE `collections` ADD `name_ku` text;--> statement-breakpoint
+ALTER TABLE `collections` ADD `description_en` text;--> statement-breakpoint
+ALTER TABLE `collections` ADD `description_ku` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `name_en` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `name_ku` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `description_en` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `description_ku` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `seo_title_en` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `seo_title_ku` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `seo_description_en` text;--> statement-breakpoint
+ALTER TABLE `products` ADD `seo_description_ku` text;--> statement-breakpoint
+ALTER TABLE `properties` ADD `name_en` text;--> statement-breakpoint
+ALTER TABLE `properties` ADD `name_ku` text;

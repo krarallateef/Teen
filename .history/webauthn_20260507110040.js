@@ -1,0 +1,225 @@
+import { Hono } from 'hono';
+import { sign } from 'hono/jwt';
+import { setCookie } from 'hono/cookie';
+import { authenticateToken } from './auth.js';
+import {
+    generateRegistrationOptions,
+    verifyRegistrationResponse,
+    generateAuthenticationOptions,
+    verifyAuthenticationResponse
+} from '@simplewebauthn/server';
+
+const router = new Hono();
+const rpName = 'KIDAPro Admin';
+
+// كائن مؤقت لحفظ التحديات (Challenges) للتحقق منها بين الطلب والرد
+const challengesMap = new Map();
+
+// دوال مساعدة لاستخراج النطاق (Domain) والرابط (Origin) ديناميكياً
+const getOrigin = (c) => { // دالة لاستخراج الرابط الأصلي للطلب
+    const origin = c.req.header('origin');
+    if (origin) return origin; // إذا كان المتصفح يرسل Origin، استخدمه مباشرة
+
+    // كخيار بديل، حاول استخراجه من Referer (مفيد في بعض الحالات)
+    const referer = c.req.header('referer');
+    if (referer) {
+        try { return new URL(referer).origin; } catch(e) {}
+    }
+
+    // كخيار أخير، قم ببنائه من ترويسة Host
+    const host = c.req.header('host') || 'localhost';
+    const protocol = host.includes('localhost') ? 'http' : 'https';
+    return `${protocol}://${host}`;
+};
+
+const getRpID = (c) => {
+    const origin = getOrigin(c);
+    return new URL(origin).hostname;
+};
+
+// دوال مساعدة لتحويل البيانات الثنائية (Buffers) لتخزينها في قاعدة البيانات بأمان
+function bufferToBase64(buf) {
+    let binary = '';
+    const bytes = new Uint8Array(buf);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+}
+
+function base64ToBuffer(b64) {
+    // تنظيف Base64URL وتحويله لـ Base64 قياسي
+    let base64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) { base64 += '='; }
+    
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+}
+
+// 1. مسار طلب تسجيل بصمة جديدة (يستخدمه المدير المسجل من اللوحة)
+router.get('/register-request', authenticateToken, async (c) => {
+    try {
+        const user = c.get('jwtPayload'); // البيانات من التوكن
+        const rpID = getRpID(c);
+
+        // تحويل المعرف لـ Buffer لتتوافق مع المكتبة
+        const utf8Encoder = new TextEncoder();
+        
+        const options = await generateRegistrationOptions({
+            rpName,
+            rpID,
+            userID: utf8Encoder.encode(user.id.toString()),
+            userName: user.email,
+            authenticatorSelection: {
+                residentKey: 'required',
+                userVerification: 'preferred',
+            },
+        });
+
+        // حفظ التحدي مؤقتاً للتحقق منه لاحقاً
+        challengesMap.set(`reg_${user.id}`, options.challenge);
+        
+        return c.json(options);
+    } catch (error) {
+        console.error('Registration Request Error:', error);
+        return c.json({ message: 'فشل توليد خيارات التسجيل', error: error.message }, 500);
+    }
+});
+
+// 2. مسار التحقق من البصمة وحفظها في قاعدة البيانات (D1)
+router.post('/register-verify', authenticateToken, async (c) => {
+    try {
+        const user = c.get('jwtPayload');
+        const body = await c.req.json();
+        const rpID = getRpID(c);
+        const origin = getOrigin(c);
+
+        // جلب التحدي المحفوظ ومسحه فوراً لمرة واحدة
+        const expectedChallenge = challengesMap.get(`reg_${user.id}`);
+        challengesMap.delete(`reg_${user.id}`);
+
+        if (!expectedChallenge) return c.json({ message: 'تحدي المصادقة مفقود أو انتهت صلاحيته.' }, 400);
+
+        const verification = await verifyRegistrationResponse({
+            response: body,
+            expectedChallenge,
+            expectedOrigin: [origin, 'http://localhost:5173', 'https://kida-iq.app', 'https://www.kida-iq.app'],
+            expectedRPID: [rpID, 'localhost', 'kida-iq.app', 'www.kida-iq.app'],
+        });
+
+        if (verification.verified && verification.registrationInfo) {
+            const { credential } = verification.registrationInfo;
+            
+            // استخراج وتجهيز المفاتيح
+            const credentialID = credential.id; 
+            const publicKeyBase64 = bufferToBase64(credential.publicKey);
+            const counter = credential.counter;
+
+            // حفظها في قاعدة بيانات D1
+            await c.env.DB.prepare(
+                'INSERT INTO admin_credentials (admin_id, credential_id, public_key, counter) VALUES (?, ?, ?, ?)'
+            ).bind(user.id, credentialID, publicKeyBase64, counter).run();
+
+            return c.json({ verified: true, message: '✅ تم تسجيل البصمة بنجاح' });
+        }
+        return c.json({ message: 'فشل التحقق من البصمة' }, 400);
+    } catch (error) {
+        console.error('Registration Verify Error:', error);
+        return c.json({ message: 'خطأ أثناء التحقق من البصمة', error: error.message }, 500);
+    }
+});
+
+// 3. مسار طلب الدخول بالبصمة (من صفحة تسجيل الدخول)
+router.post('/login-request', async (c) => {
+    try {
+        const rpID = getRpID(c);
+
+        const options = await generateAuthenticationOptions({
+            rpID,
+            userVerification: 'preferred',
+        });
+
+        // حفظ التحدي كمفتاح للتحقق منه عند رد المتصفح
+        challengesMap.set(options.challenge, options.challenge);
+        setTimeout(() => challengesMap.delete(options.challenge), 5 * 60 * 1000); // تنظيف بعد 5 دقائق
+        return c.json(options);
+    } catch (error) {
+        console.error('Login Request Error:', error);
+        return c.json({ message: 'فشل توليد التحدي للدخول', error: error.message }, 500);
+    }
+});
+
+// 4. مسار التحقق من الدخول بالبصمة وإصدار التوكن
+router.post('/login-verify', async (c) => {
+    try {
+        const { assertion, challenge } = await c.req.json();
+        const rpID = getRpID(c);
+        const origin = getOrigin(c);
+
+        const expectedChallenge = challengesMap.get(challenge);
+        if (!expectedChallenge) return c.json({ message: 'تحدي المصادقة مفقود أو انتهى وقته. يرجى المحاولة مجدداً.' }, 400);
+        challengesMap.delete(challenge);
+
+        const credentialId = assertion.id;
+
+        // 1. البحث عن البصمة في قاعدة البيانات
+        const credRecord = await c.env.DB.prepare('SELECT * FROM admin_credentials WHERE credential_id = ?').bind(credentialId).first();
+        if (!credRecord) return c.json({ message: 'البصمة غير مطابقة لأي حساب مسجل.' }, 400);
+
+        // 2. البحث عن المدير المرتبط بالبصمة
+        const admin = await c.env.DB.prepare('SELECT id, email, role, is_active FROM users WHERE id = ?').bind(credRecord.admin_id).first();
+        if (!admin || admin.is_active === 0) return c.json({ message: 'الحساب موقوف أو محذوف.' }, 403);
+
+        // 4. التحقق من التوقيع المرفق بالبصمة
+        const credential = {
+            id: credentialId, // في الإصدارات الحديثة (v10+) 
+            publicKey: base64ToBuffer(credRecord.public_key),
+            counter: credRecord.counter,
+        };
+
+        const verification = await verifyAuthenticationResponse({
+            response: assertion,
+            expectedChallenge,
+            expectedOrigin: [origin, 'http://localhost:5173', 'https://kida-iq.app', 'https://www.kida-iq.app'],
+            expectedRPID: [rpID, 'localhost', 'kida-iq.app', 'www.kida-iq.app'],
+            credential,
+        });
+
+        if (verification.verified) {
+            // 5. تحديث العداد لمنع هجمات إعادة التشغيل (Replay Attacks)
+            await c.env.DB.prepare('UPDATE admin_credentials SET counter = ? WHERE id = ?').bind(verification.authenticationInfo.newCounter, credRecord.id).run();
+
+            // 6. إصدار التوكن (JWT) تماماً كما يحدث عند الدخول بكلمة المرور
+            const secret = c.env.JWT_SECRET;
+            const token = await sign({
+                id: admin.id,
+                role: admin.role,
+                email: admin.email,
+                exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60) // صالح لـ 8 ساعات
+            }, secret, 'HS256');
+
+        // 🛡️ حفظ التوكن في كوكي محمي (HttpOnly)
+        setCookie(c, 'admin_token', token, {
+            httpOnly: true,
+            secure: true,
+            sameSite: 'Strict',
+            maxAge: 8 * 60 * 60,
+            path: '/',
+        });
+
+            return c.json({ verified: true, token });
+        }
+
+        return c.json({ message: 'فشل التحقق من صحة البصمة.' }, 400);
+    } catch (error) {
+        console.error('Login Verify Error:', error);
+        return c.json({ message: `حدث خطأ أثناء معالجة البصمة: ${error.message}` }, 500);
+    }
+});
+
+export default router;

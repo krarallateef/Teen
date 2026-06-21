@@ -1,0 +1,14 @@
+{
+  "appId": "com.kida_iq.shop.official",
+  "appName": "Kida Shop",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "ios": {
+    "appId": "com.kida-iq.shop.official",
+    "buildNumber": "23",
+    "developmentTeam": "3HF445STUK"
+  },
+  "android": {
+    "appId": "com.kida_iq.shop.official"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "appId": "com.kida_iq.shop.official",
+  "appName": "Kida Shop",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "ios": {
+    "appId": "com.kida-iq.shop.official"
+  },
+  "android": {
+    "appId": "com.kida_iq.shop.official"
+  }
+}

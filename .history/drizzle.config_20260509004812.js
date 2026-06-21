@@ -1,0 +1,10 @@
+/** @type { import("drizzle-kit").Config } */
+export default {
+  schema: "./db/schema.js",
+  out: "./migrations",
+  driver: "d1",
+  dbCredentials: {
+    wranglerConfigPath: "wrangler.toml",
+    dbName: "DB", // اسم الـ binding في wrangler.toml
+  },
+};

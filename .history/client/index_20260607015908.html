@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#E58E4F" />
+    <meta name="google-adsense-account" content="ca-pub-9981105138367549">
+    <title>متجر كيدا شوب</title>
+    
+    <!-- Content Security Policy (CSP) -->
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self';
+        script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://analytics.tiktok.com https://pagead2.googlesyndication.com https://ep2.adtrafficquality.google https://cdn.onesignal.com https://static.cloudflareinsights.com;
+        style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+        img-src 'self' data: https:;
+        font-src 'self' https://fonts.gstatic.com;
+        connect-src 'self' https:;
+        frame-src 'self' https://*.google.com https://*.doubleclick.net https://ep2.adtrafficquality.google;
+    ">
+
+    <meta name="description" content="متجر كيدا شوب وجهتك الأولى لأحدث ملابس الأطفال والفساتين الأنيقة. نسعى لتقديم أفضل جودة بأسعار تنافسية وتوصيل لجميع المحافظات." />
+    <meta property="og:title" content="متجر كيدا شوب" />
+    <meta property="og:description" content="متجر كيدا شوب وجهتك الأولى لأحدث ملابس الأطفال والفساتين الأنيقة. نسعى لتقديم أفضل جودة بأسعار تنافسية وتوصيل لجميع المحافظات." />
+    <meta property="og:type" content="website" />
+    
+    <!-- بيانات المنظمة (Organization Schema) لتحسين السيو المحلي -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "متجر كيدا شوب",
+      "url": "https://www.kida-iq.app",
+      "logo": "https://kidapro-backend.krar-allateef.workers.dev/uploads/products/1773569413253-dca7j8j0.png",
+      "sameAs": [
+        "https://www.facebook.com/iq.kida",
+        "https://www.instagram.com/iq.kida",
+        "https://www.tiktok.com/@kida.iq"
+      ],
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "telephone": "+9647865824522",
+        "contactType": "customer service",
+        "areaServed": "IQ",
+        "availableLanguage": ["Arabic"]
+      }
+    }
+    </script>
+
+    <!-- تحميل الخطوط بشكل أسرع -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- تحميل الخطوط بشكل غير حظر (Non-Blocking) لتسريع العرض الأولي -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;700&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;700&display=swap"></noscript>
+
+    <!-- تجهيز الاتصال بخادم الـ API والصور لتسريع جلب البيانات -->
+    <link rel="preconnect" href="https://api.kida-iq.app" crossorigin>
+
+      <!-- إجبار المتصفح على تحميل صورة البانر الرئيسية فوراً لتقليل وقت LCP -->
+    <link rel="preload" as="image" href="https://api.kida-iq.app/uploads/products/1774092367537-ubhfxvlq.webp" fetchpriority="high" />
+    
+    <!-- تحسين تحميل AdSense لتجنب حظر الصفحة (TBT) -->
+    <script type="text/javascript">
+      window.addEventListener('load', function() {
+        setTimeout(function() {
+          var adScript = document.createElement('script');
+          adScript.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9981105138367549";
+          adScript.async = true;
+          adScript.crossOrigin = "anonymous";
+          document.head.appendChild(adScript);
+        }, 6000); // زيادة التأخير إلى 6 ثوانٍ لتخفيف الضغط الأولي
+      });
+    </script>
+
+    <!-- Critical CSS: تنسيقات تظهر فوراً قبل تحميل باقي الملفات -->
+    <style>
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+      :root {
+        --primary-color: #E58E4F;
+        --bg-body: #f9fafb;
+        --bg-card: #ffffff;
+        --text-main: #374151;
+        --border-color: #e5e7eb;
+      }
+      body {
+        margin: 0;
+        font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background-color: var(--bg-body);
+        color: var(--text-main);
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+      .container {
+        width: 100%;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 10px;
+      }
+      @media (max-width: 480px) {
+        .container { padding: 8px; }
+      }
+      
+      /* الهيكل العلوي (Header) المطابق للواقع */
+      .skel-header { position: sticky; top: 0; z-index: 1000; width: 100%; }
+      .skel-announce { height: 40px; background-color: var(--primary-color); }
+      .skel-nav { height: 60px; background-color: rgba(255, 255, 255, 0.95); border-bottom: 1px solid var(--border-color); }
+      
+      /* هيكل الأقسام (Categories) لمنع انزياح البانر */
+      .skel-categories { padding: 20px 0; margin-bottom: 10px; background-color: var(--bg-card); border-bottom: 2px solid var(--border-color); }
+      .skel-cat-grid { display: flex; gap: 25px; padding: 0 20px; overflow: hidden; justify-content: center; }
+      .skel-cat-card { width: 100px; display: flex; flex-direction: column; align-items: center; }
+      .skel-cat-img { width: 100px; height: 100px; border-radius: 7px; margin-bottom: 8px; }
+      .skel-cat-txt { width: 60%; height: 12px; border-radius: 4px; }
+      @media (max-width: 767px) {
+        .skel-categories { padding: 15px 10px; }
+        .skel-cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px 4px; padding: 0; }
+        .skel-cat-card { width: 100%; }
+        .skel-cat-img { width: 105px; height: 105px; }
+      }
+      
+      /* هيكل البانر الرئيسي (LCP) المطابق للواقع */
+      .skel-hero {
+        background-color: var(--bg-card);
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.08);
+        height: 450px;
+        margin-bottom: 30px;
+        overflow: hidden;
+        position: relative;
+        width: 100%;
+      }
+      .skel-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
+      @media (max-width:768px) {
+        .skel-hero { border-radius: 15px; height: auto; aspect-ratio: 2.2 / 1; min-height: 150px; }
+      }
+
+      /* شبكة المنتجات الأولية (تطابق التصميم الحقيقي لمنع اهتزاز الصفحة CLS) */
+      .product-list {
+        background-color: var(--bg-card);
+        border: 1px solid rgba(0,0,0,.03);
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0,0,0,.03),0 1px 3px rgba(0,0,0,.02);
+        margin: 20px 0;
+        padding: 15px 5px;
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(2, minmax(0, 1fr)); /* إجبار الموبايل على عمودين تماماً كالواقع */
+        width: 100%;
+        box-sizing: border-box;
+      }
+      @media (min-width:768px) {
+        .product-list { gap: 20px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+      }
+      
+      /* أنيميشن النبض بتقنية التسريع العتادي (GPU) */
+      @keyframes shimmer { 0% { transform: translate3d(-100%, 0, 0); } 100% { transform: translate3d(100%, 0, 0); } }
+      .skeleton-card { background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: 15px; box-shadow: 0 1px 2px 0 rgba(0,0,0,.05); display: flex; flex-direction: column; overflow: hidden; pointer-events: none; }
+      .skeleton-shimmer { position: relative; overflow: hidden; background-color: #e0e0e0; }
+      .skeleton-shimmer::after { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: translate3d(-100%, 0, 0); background-image: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0) 100%); animation: shimmer 1.5s ease-in-out infinite; content: ''; will-change: transform; }
+      .skel-img-container { padding: 10px; background-color: #f8f9fa; }
+      .skel-img { aspect-ratio: 3/4; border-radius: 12px; width: 100%; height: auto; display: block; object-fit: cover; } /* تثبيت الأبعاد لمنع الـ CLS */
+      .skel-info { padding: 15px; display: flex; flex-direction: column; align-items: center; }
+      .skel-text { border-radius: 8px; margin: 0 auto; }
+      .skel-title { height: 18px; width: 70%; margin: 10px 0; }
+      .skel-price { height: 20px; width: 40%; margin: 8px 0 5px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <!-- شاشة العرض الأولية (First Render Skeleton) تُعرض فوراً قبل الـ JS -->
+      <div class="skel-header">
+        <div class="skel-announce"></div>
+        <div class="skel-nav"></div>
+      </div>
+      
+      <div class="skel-categories">
+        <div class="skel-cat-grid">
+          <div class="skel-cat-card"><div class="skel-cat-img skeleton-shimmer"></div><div class="skel-cat-txt skeleton-shimmer"></div></div>
+          <div class="skel-cat-card"><div class="skel-cat-img skeleton-shimmer"></div><div class="skel-cat-txt skeleton-shimmer"></div></div>
+          <div class="skel-cat-card"><div class="skel-cat-img skeleton-shimmer"></div><div class="skel-cat-txt skeleton-shimmer"></div></div>
+        </div>
+      </div>
+
+      <div class="container">
+        <!-- البانر الفعلي يظهر فوراً ويُحتسب ضمن الـ LCP -->
+        <div class="skel-hero">
+          <img src="https://api.kida-iq.app/uploads/products/1774092367537-ubhfxvlq.webp" alt="متجر كيدا شوب" fetchpriority="high" />
+        </div>
+        <div class="product-list">
+          <div class="skeleton-card"><div class="skel-img-container"><div class="skel-img skeleton-shimmer"></div></div><div class="skel-info"><div class="skel-text skel-title skeleton-shimmer"></div><div class="skel-text skel-price skeleton-shimmer"></div></div></div>
+          <div class="skeleton-card"><div class="skel-img-container"><div class="skel-img skeleton-shimmer"></div></div><div class="skel-info"><div class="skel-text skel-title skeleton-shimmer"></div><div class="skel-text skel-price skeleton-shimmer"></div></div></div>
+          <div class="skeleton-card"><div class="skel-img-container"><div class="skel-img skeleton-shimmer"></div></div><div class="skel-info"><div class="skel-text skel-title skeleton-shimmer"></div><div class="skel-text skel-price skeleton-shimmer"></div></div></div>
+          <div class="skeleton-card"><div class="skel-img-container"><div class="skel-img skeleton-shimmer"></div></div><div class="skel-info"><div class="skel-text skel-title skeleton-shimmer"></div><div class="skel-text skel-price skeleton-shimmer"></div></div></div>
+          <div class="skeleton-card"><div class="skel-img-container"><div class="skel-img skeleton-shimmer"></div></div><div class="skel-info"><div class="skel-text skel-title skeleton-shimmer"></div><div class="skel-text skel-price skeleton-shimmer"></div></div></div>
+          <div class="skeleton-card"><div class="skel-img-container"><div class="skel-img skeleton-shimmer"></div></div><div class="skel-info"><div class="skel-text skel-title skeleton-shimmer"></div><div class="skel-text skel-price skeleton-shimmer"></div></div></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

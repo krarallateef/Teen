@@ -1,0 +1,30 @@
+# Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.
+version: v1.25.1
+# ignores vulnerabilities until expiry date; change duration by modifying expiry date
+ignore:
+  SNYK-JAVA-IONETTY-11799531:
+    - '*':
+        reason: Build-time Android test dependency only
+        expires: 2026-04-24T15:57:41.197Z
+        created: 2026-03-25T15:57:41.200Z
+  SNYK-JAVA-IONETTY-12485151:
+    - '*':
+        reason: Build-time Android test dependency only
+        expires: 2026-04-24T15:57:46.557Z
+        created: 2026-03-25T15:57:46.561Z
+  SNYK-JAVA-IONETTY-12485149:
+    - '*':
+        reason: Build-time Android test dependency only
+        expires: 2026-04-24T15:57:49.577Z
+        created: 2026-03-25T15:57:49.582Z
+  SNYK-JAVA-IONETTY-12485150:
+    - '*':
+        reason: Build-time Android test dependency only
+        expires: 2026-04-24T15:57:52.480Z
+        created: 2026-03-25T15:57:52.484Z
+  SNYK-JAVA-IONETTY-14423947:
+    - '*':
+        reason: Build-time Android test dependency only
+        expires: 2026-04-24T15:57:55.518Z
+        created: 2026-03-25T15:57:55.522Z
+patch: {}

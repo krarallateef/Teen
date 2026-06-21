@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kida_iq.shop.official",
+      "sha256_cert_fingerprints": [
+        "4F:12:6E:D8:EC:6B:A4:11:23:18:C8:0E:95:75:ED:E6:7A:96:B8:36:55:7D:C0:4E:D4:32:79:99:23:2A:02:65"
+      ]
+    }
+  }
+]

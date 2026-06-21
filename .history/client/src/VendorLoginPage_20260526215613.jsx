@@ -1,0 +1,136 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
+import './App.css';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faLock, faArrowRight, faStore, faEnvelope, faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { LazyMotion, m } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
+const loadFramerFeatures = () => import('framer-motion').then(res => res.domAnimation);
+
+const VendorLoginPage = () => {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [error, setError] = useState('');
+    const [rememberMe, setRememberMe] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    // دالة لاستخراج مسار إعادة التوجيه بشكل آمن (لمنع هجمات Open Redirect)
+    const getSafeRedirectPath = () => {
+        const params = new URLSearchParams(location.search);
+        const path = params.get('redirect');
+        if (path && path.startsWith('/') && !path.startsWith('//') && !path.toLowerCase().includes('/login')) {
+            return path;
+        }
+        return '/kida-secure-panel';
+    };
+
+    // التحويل التلقائي إذا كان التاجر مسجلاً للدخول مسبقاً
+    useEffect(() => {
+        const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+        if (token) {
+            navigate(getSafeRedirectPath());
+        }
+    }, [navigate, location.search]);
+
+    const handleLogin = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setError('');
+
+        try {
+            // نستخدم نفس مسار التحقق حيث أنه يحدد الرتبة تلقائياً
+            const res = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password }),
+                credentials: 'include'
+            });
+            const data = await res.json();
+            
+            if (res.ok) {
+                const tokenToStore = Capacitor.isNativePlatform() ? data.token : 'SECURE_HTTP_ONLY_COOKIE_ACTIVE';
+                if (rememberMe) {
+                    localStorage.setItem('admin_token', tokenToStore);
+                } else {
+                    sessionStorage.setItem('admin_token', tokenToStore);
+                }
+                navigate(getSafeRedirectPath());
+            } else {
+                setError(data.message || 'فشل تسجيل الدخول');
+            }
+        } catch (err) {
+            setError('حدث خطأ في الاتصال بالخادم');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '85vh', padding: '20px' }}>
+            <LazyMotion features={loadFramerFeatures}>
+                {/* تأثير حركي للخلفية مخصص للتاجر */}
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: -1, pointerEvents: 'none', overflow: 'hidden' }}>
+                    <m.div 
+                        animate={{ x: [0, -80, 80, 0], y: [0, -80, 80, 0], scale: [1, 1.4, 0.9, 1] }}
+                        transition={{ repeat: Infinity, duration: 22, ease: "linear" }}
+                        style={{ position: 'absolute', top: '-5%', left: '-5%', width: '55vw', height: '55vw', background: 'radial-gradient(circle, rgba(230, 126, 34, 0.15) 0%, transparent 70%)', borderRadius: '50%', filter: 'blur(60px)' }}
+                    />
+                    <m.div 
+                        animate={{ x: [0, 80, -80, 0], y: [0, 80, -80, 0], scale: [1, 1.4, 0.8, 1] }}
+                        transition={{ repeat: Infinity, duration: 28, ease: "linear" }}
+                        style={{ position: 'absolute', bottom: '-10%', right: '-10%', width: '50vw', height: '50vw', background: 'radial-gradient(circle, rgba(211, 84, 0, 0.1) 0%, transparent 70%)', borderRadius: '50%', filter: 'blur(60px)' }}
+                    />
+                </div>
+                <m.div 
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, ease: 'easeOut' }}
+                    className="settings-card boutique-order-card" 
+                    style={{ width: '100%', maxWidth: '420px', textAlign: 'center', padding: '40px 30px', margin: '0', border: 'none' }}
+                >
+                    <div style={{ width: '80px', height: '80px', backgroundColor: 'rgba(230, 126, 34, 0.1)', color: '#e67e22', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '2.5rem', boxShadow: '0 10px 25px rgba(230, 126, 34, 0.15)' }}>
+                        <FontAwesomeIcon icon={faStore} />
+                    </div>
+                    <h2 style={{ marginBottom: '10px', color: 'var(--text-main)', fontSize: '1.6rem', fontWeight: '800' }}>
+                        بوابة التجار (Vendors)
+                    </h2>
+                    <p style={{ color: 'var(--text-secondary)', marginBottom: '30px', fontSize: '0.95rem' }}>مرحباً بك شريكنا العزيز! يرجى إدخال بياناتك لمتابعة مبيعاتك.</p>
+                
+                    {error && <div className="error-message" style={{ marginBottom: '20px', padding: '10px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', color: '#dc2626' }}>{error}</div>}
+                
+                    <form onSubmit={handleLogin}>
+                        <div className="form-group" style={{ marginBottom: '20px' }}>
+                            <div className="search-input-wrapper" style={{ maxWidth: '100%' }}>
+                                <FontAwesomeIcon icon={faEnvelope} className="search-icon" style={{ left: '15px', right: 'auto', color: '#999' }} />
+                                <input type="email" id="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="البريد الإلكتروني للتاجر" style={{ paddingLeft: '45px', textAlign: 'left', direction: 'ltr', borderRadius: '12px', fontSize: '1.05rem', backgroundColor: 'var(--hover-bg)' }} required autoFocus />
+                            </div>
+                        </div>
+                        <div className="form-group" style={{ marginBottom: '20px' }}>
+                            <div className="search-input-wrapper" style={{ maxWidth: '100%' }}>
+                                <FontAwesomeIcon icon={faLock} className="search-icon" style={{ left: '15px', right: 'auto', color: '#999' }} />
+                                <input type={showPassword ? "text" : "password"} id="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="كلمة المرور" style={{ paddingLeft: '45px', paddingRight: '45px', textAlign: 'left', direction: 'ltr', borderRadius: '12px', fontSize: '1.05rem', backgroundColor: 'var(--hover-bg)' }} required />
+                                <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '15px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#999', cursor: 'pointer', padding: 0, fontSize: '1.1rem' }} title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}><FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} /></button>
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.95rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
+                                <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} style={{ transform: 'scale(1.2)' }} /> تذكرني
+                            </label>
+                            <Link to="/forgot-password" style={{ fontSize: '0.95rem', color: '#e67e22', fontWeight: 'bold', textDecoration: 'none' }}>نسيت كلمة المرور؟</Link>
+                        </div>
+                        <button type="submit" className="checkout-btn" disabled={loading} style={{ width: '100%', padding: '14px', borderRadius: '50px', fontSize: '1.1rem', background: 'linear-gradient(135deg, #e67e22, #d35400)' }}>{loading ? 'جاري التحقق...' : 'تسجيل الدخول'}</button>
+                    </form>
+                    
+                    <div style={{ marginTop: '30px' }}>
+                        <button onClick={() => navigate('/')} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1rem', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '8px', transition: 'color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.color = '#e67e22'} onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-secondary)'}>العودة للمتجر <FontAwesomeIcon icon={faArrowRight} /></button>
+                    </div>
+                </m.div>
+            </LazyMotion>
+        </div>
+    );
+};
+
+export default VendorLoginPage;

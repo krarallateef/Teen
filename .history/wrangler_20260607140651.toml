@@ -1,0 +1,47 @@
+name = "kidapro-backend"
+main = "server.js"
+compatibility_date = "2024-11-01"
+compatibility_flags = [ "nodejs_compat" ]
+workers_dev = true
+
+routes = [
+  { pattern = "kida-iq.app", custom_domain = true },
+  { pattern = "www.kida-iq.app", custom_domain = true },
+  { pattern = "api.kida-iq.app", custom_domain = true }
+]
+
+[vars]
+R2_PUBLIC_URL = "https://pub-0c5b2fac57344af18b494aac37a9d574.r2.dev"
+RESEND_API_KEY = "re_Ez3gFPmN_NwpTChz1Ee2enrL5tVLBPt6E"
+META_PIXEL_ID = "794675873149311"
+META_ACCESS_TOKEN = "EAAJMNACIvEcBRavTSmpemPtpistA53woMWbyu1nMZBr0LTvaEQKmGmu3GJq2iVMPMY7hsLenMct9fM8DsDe1kYjbfX6mHZACTjs7NTbR5zb4vZC81lGwqKUI4ro6Q3tXzOKAI1xId0owKWZB32ld5yrh6aJpscweFEixcn1z5kl8ZAnTFWJJEZCKm7rAkmjAZDZD"
+META_ACCESS_TOKEN_V2 = "EAAdYZBtCFNlMBRmMMCcnaVOR9sUc80XkTUZBGJiirZCjlXyR2ukZCnAWCQ9ZAIgDzNYTykW0IQEZAFDuVoJl10WSLTXwtVexSuT35D1S2bralQJXNNHkR30ncA6lecrF7G7mMx9ZCFNzyDPMw7cR0goaGxFWe6XDqzZCBZBi0lVlOZAGl40HnNilNyoTX86lkT9QZDZD"
+FB_PAGE_ID = "368888880150683"
+IG_ACCOUNT_ID = "17841403595075627"
+ENABLE_CONVERSIONS_API = "true"
+
+[[kv_namespaces]]
+binding = "SETTINGS_KV"
+id = "3a91e94f06e740f3b4a7c9a802cbe7ee"
+remote = true
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dress_store_db"
+database_id = "f5cf4d23-e964-4e0a-8d3c-d6cc3e3b88e0"
+remote = true
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "kida-storage"
+remote = true
+
+[assets]
+directory = "./client/dist"
+binding = "ASSETS"
+
+# جدولة المزامنة التلقائية (الأتمتة) للعمل كل ساعتين
+[triggers]
+crons = ["0 */2 * * *"]

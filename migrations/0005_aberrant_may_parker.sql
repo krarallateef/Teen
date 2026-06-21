@@ -1,0 +1,1 @@
+ALTER TABLE `products` ADD `vendor_id` integer REFERENCES users(id);
